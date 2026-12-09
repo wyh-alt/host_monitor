@@ -227,6 +227,7 @@ export function AdminSections() {
               { name: "hosts", type: "integer", req: "—", desc: "主机总数（含 pending/disabled）。" },
               { name: "events", type: "integer", req: "—", desc: "事件总数。" },
               { name: "version", type: "string", req: "—", desc: "服务版本。" },
+              { name: "build", type: "string", req: "—", desc: "构建标记，用于确认是否已升级到最新版。" },
               { name: "uptime", type: "integer", req: "—", desc: "服务运行时长，秒。" },
               { name: "server_time", type: "integer", req: "—", desc: "服务端时间。" },
               { name: "port", type: "integer", req: "—", desc: "监听端口。" }

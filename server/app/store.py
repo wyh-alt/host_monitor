@@ -85,6 +85,7 @@ def row_to_host(row) -> dict:
         "created_at": row["created_at"],
         "approved_at": row["approved_at"],
         "last_seen": row["last_seen"],
+        "last_busy_at": row["last_busy_at"],
         "token_prefix": row["token_prefix"] or "",
     }
 
@@ -451,6 +452,7 @@ def save_report(host: dict, body: dict, ip: str) -> dict:
     _busy[host_id] = busy
     if busy:
         _last_busy[host_id] = server_ts
+        db.execute("UPDATE hosts SET last_busy_at = ? WHERE id = ?", (server_ts, host_id))
 
     return {
         "ok": True, "status": "approved", "server_time": server_ts,
@@ -494,12 +496,19 @@ def _recompute_idle_window(settings: dict | None = None, now: int | None = None)
         ),
     )
     recent = {row["host_id"]: int(row["last_busy"]) for row in rows if row["last_busy"] is not None}
+    persisted = {
+        row["id"]: int(row["last_busy_at"])
+        for row in db.query("SELECT id, last_busy_at FROM hosts WHERE last_busy_at IS NOT NULL")
+    }
     _last_busy.clear()
     for host_id, busy in _busy.items():
         if busy:
             _last_busy[host_id] = now
-        elif host_id in recent:
-            _last_busy[host_id] = recent[host_id]
+        else:
+            stamps = [recent.get(host_id), persisted.get(host_id)]
+            latest = max((stamp for stamp in stamps if stamp), default=None)
+            if latest is not None:
+                _last_busy[host_id] = latest
 
 
 def check_offline(settings: dict | None = None) -> None:

@@ -189,6 +189,7 @@ def stats():
         "uptime": db.now() - SERVER_START,
         "server_time": db.now(),
         "version": config.VERSION,
+        "build": config.BUILD,
         "port": config.PORT,
     })
     return data

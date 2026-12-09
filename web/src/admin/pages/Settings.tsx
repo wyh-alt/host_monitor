@@ -81,6 +81,7 @@ interface ServerStats {
   hosts: number;
   events: number;
   version: string;
+  build?: string;
   uptime: number;
   server_time: number;
   port: number;
@@ -453,7 +454,7 @@ export function SettingsPage() {
                     </div>
                     <div className="stat-row">
                       <span className="stat-row__label">版本</span>
-                      <span className="stat-row__value">{stats.version}</span>
+                      <span className="stat-row__value">{stats.version}{stats.build ? ` · ${stats.build}` : ""}</span>
                     </div>
                     <div className="stat-row">
                       <span className="stat-row__label">端口</span>

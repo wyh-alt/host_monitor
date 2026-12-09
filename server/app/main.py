@@ -126,7 +126,7 @@ async def security_headers(request: Request, call_next):
 
 @app.get("/healthz", include_in_schema=False)
 def healthz():
-    return {"ok": True, "version": config.VERSION, "time": db.now(), "uptime": db.now() - START_TS}
+    return {"ok": True, "version": config.VERSION, "build": config.BUILD, "time": db.now(), "uptime": db.now() - START_TS}
 
 
 @app.get("/ws/live", include_in_schema=False)

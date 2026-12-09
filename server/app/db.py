@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS hosts (
     created_at    INTEGER NOT NULL,
     approved_at   INTEGER,
     last_seen     INTEGER,
-    last_report_ts INTEGER
+    last_report_ts INTEGER,
+    last_busy_at  INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS samples (
@@ -134,6 +135,9 @@ def init_db() -> None:
     with write_lock:
         conn = connect()
         conn.executescript(SCHEMA)
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(hosts)")}
+        if "last_busy_at" not in columns:
+            conn.execute("ALTER TABLE hosts ADD COLUMN last_busy_at INTEGER")
         conn.commit()
 
 

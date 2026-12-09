@@ -71,6 +71,8 @@
 - 单元测试：1 分钟前出现高峰时，30 分钟窗口下 `idle=false`、1 分钟窗口下 `idle=true`；高峰已过 31 分钟则 `idle=true`。
 - `/api/v1/fleet/idle` 返回 `criteria.idle_window_min`，并排除窗口内出现繁忙的候选主机。
 - `tools/smoke_test.py` 28/28、`tools/test_flows.py` 16/16 通过；服务端单文件与安装包已重新构建。
+- `hosts.last_busy_at` 已持久化；实测高峰→波谷后重启服务，`idle` 仍为 false，`last_busy_at` 保留。
+- 构建标记 `2026-12-09-idle2` 可通过 `/healthz` 的 `build` 字段确认。
 
 ## 服务端托盘与启动方式
 
