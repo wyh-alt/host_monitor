@@ -1,0 +1,65 @@
+# ---------------------------------------------------------------------------
+# Host Monitor · Git ignore
+# 源码、文档与界面截图入库；运行时数据、密钥、构建产物与安装包不入库。
+# ---------------------------------------------------------------------------
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# 运行时数据与密钥（管理员密码、Agent Token、SQLite、日志）
+server/data/
+**/*.db
+**/*.db-wal
+**/*.db-shm
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
+agent.json
+.env
+.env.*
+!.env.example
+
+# 前端
+node_modules/
+web/node_modules/
+web/dist/
+web/dist-*/
+web/.vite/
+*.tsbuildinfo
+
+# 构建产物与安装包
+server/build/
+server/dist/
+agent/build/
+agent/dist/
+/build/
+/dist/
+installer/Output/
+agent/installer/Output/
+
+# 工具运行状态（含演示 Agent 令牌）
+tools/.sim_state.json
+tools/_*.py
+
+# 临时截图
+shots/crop-*.png
+shots/*-check.png
+shots/footer-*.png
+
+# 系统与编辑器
+.idea/
+.vscode/
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.lnk
+~$*

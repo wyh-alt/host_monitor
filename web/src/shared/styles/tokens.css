@@ -1,0 +1,63 @@
+:root {
+  /* 画布与表面 */
+  --bg: #f4f6f9;
+  --bg-deep: #eef1f6;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #f1f5f9;
+  --surface-hover: #f6f8fb;
+  --border: #e6eaf0;
+  --border-strong: #d3dae4;
+  --grid: #eef2f6;
+
+  /* 文字 */
+  --text: #101828;
+  --text-muted: #5d6b82;
+  --text-dim: #7b8798;
+  --text-invert: #ffffff;
+
+  /* 强调与语义 */
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: #eef4ff;
+  --accent-soft-2: #dbe7ff;
+  --ok: #067647;
+  --ok-soft: #ecfdf3;
+  --warn: #b54708;
+  --warn-soft: #fffaeb;
+  --crit: #b42318;
+  --crit-soft: #fef3f2;
+  --info: #475467;
+  --info-soft: #f2f4f7;
+
+  /* 图表系列 */
+  --c1: #2563eb;
+  --c2: #0e9384;
+  --c3: #d97706;
+  --c4: #7c3aed;
+  --c5: #e11d48;
+  --c6: #0891b2;
+  --c7: #667085;
+  --c8: #c2410c;
+
+  /* 字体 */
+  --font-sans: "Public Sans", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --font-num: "Public Sans", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+
+  /* 圆角与阴影 */
+  --radius-lg: 12px;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --radius-xs: 4px;
+  --radius-pill: 999px;
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.03);
+  --shadow-md: 0 6px 16px rgba(16, 24, 40, 0.07);
+  --shadow-lg: 0 18px 40px rgba(16, 24, 40, 0.16);
+
+  /* 布局 */
+  --topbar-h: 64px;
+  --page-max: 1560px;
+  --page-pad: 48px;
+}

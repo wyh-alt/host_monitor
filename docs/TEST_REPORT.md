@@ -1,0 +1,83 @@
+# 验收记录
+
+## 环境
+
+| 项目 | 值 |
+|------|----|
+| 服务端 | Windows 11 Pro / Python 3.10.10 / FastAPI 0.162.5 / Uvicorn 0.52.1 |
+| 前端 | Node 22.23.2 / pnpm 11.7.0 / Vite 6 / ECharts 5 |
+| 被控端 | Windows 11 Pro / i7-14700K / 32 GB / GTX 1050 Ti + UHD 770 |
+| 打包 | PyInstaller 6.19 / Inno Setup 6 |
+| 浏览器 | Chrome headless（Playwright）1440×1000、1680×1250 |
+
+## 自动化测试
+
+### 1. 服务端端到端（`tools/smoke_test.py`）
+
+28 项全部通过：
+
+- 健康检查、错误口令拒绝、管理员登录、会话校验
+- 被控端注册、令牌下发、上报、错误令牌拒绝
+- 总览包含主机、在线状态、GPU 聚合
+- 单机详情、进程快照、单机时序、整队时序
+- 进程接口、内存构成
+- Agent API 鉴权、主机列表、空闲 GPU 查询、评分与理由、自描述
+- 管理端主机列表、CSRF 头校验、编辑主机、读取设置
+- WebSocket 快照推送
+- 删除测试主机
+
+### 2. 管理流程（`tools/test_flows.py`）
+
+16 项全部通过：
+
+- 正常注册、重复注册 409
+- 注册码缺失/错误 403、正确注册码 201
+- 自动审批关闭时注册为 pending，不出现在总览，管理端可见
+- 审批后进入总览
+- 重置令牌、待审批主机可重新登记
+- 禁用/启用
+- 设置恢复
+
+### 3. 被控端采集自检
+
+真实机器采集结果：
+
+- CPU 28 逻辑核，per-core 分布正常（修复了两次采样导致的 0/尖峰交替）
+- 内存 32 GB、4 个磁盘分区
+- NVIDIA GTX 1050 Ti：利用率、显存、温度、风扇、驱动
+- Intel UHD 770：型号与显存，利用率留空（`—`）
+- Top 40 进程，CPU/内存/用户名/路径
+- 网络 6 个接口与速率
+- 断网/令牌失效重连、托盘菜单、开机自启
+
+## 视觉验收
+
+截图见 `shots/`：
+
+- `overview.png`：总览，9 台主机、8 个 KPI、整队趋势、GPU 资源板、主机清单、事件
+- `detail.png`：单机详情，四仪表、四时序图、内存环形图、进程表、显卡明细、硬件配置
+- `admin-hosts.png` / `admin-settings.png`：独立管理端
+- `admin-login.png`、`admin-approvals.png`、`admin-api-keys.png`、`admin-audit.png`
+- `api-docs.png`：独立 API 文档页
+- `agent/screenshots/exe_register_window.png`：被控端登记窗口
+- `agent/screenshots/tray_menu_exe.png`：托盘菜单
+
+检查项：无 emoji、无渐变、无大面积彩色块；中文字体与等宽数字；表格对齐；
+1440 / 1024 宽度下无溢出；弹窗无遮挡；图表坐标轴标签完整。
+
+## 打包产物
+
+| 产物 | 路径 | 大小 |
+|------|------|------|
+| 被控端安装包 | `installer/Output/HostMonitor-Agent-Setup-1.0.0.exe` | 约 19.7 MB |
+| 被控端单文件 | `agent/dist/hwm-agent.exe` | 约 18.2 MB |
+| 服务端安装包 | `installer/Output/HostMonitor-Server-Setup-1.0.0.exe` | 约 30.3 MB |
+| 服务端单文件 | `server/dist/hwm-server.exe` | 约 29.0 MB |
+| 前端构建 | `web/dist/` | 约 1.5 MB |
+
+## 已知限制
+
+- Windows 消费级平台通常不暴露 CPU 温度，显示 `—`；GPU 温度来自 NVML。
+- Intel/AMD 核显只有型号与显存，无利用率。
+- 进程 CPU 为 psutil 语义，可超过 100%（多核累计）。
+- 演示数据可用 `tools/simulate_fleet.py` 重建，`tools/reset_demo.py --yes` 清理。
