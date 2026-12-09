@@ -145,6 +145,7 @@ export function AdminSections() {
               { name: "cpu_busy_threshold", type: "integer", req: "可选", desc: "CPU 繁忙阈值，1–100，默认 70。" },
               { name: "gpu_busy_threshold", type: "integer", req: "可选", desc: "GPU 繁忙阈值，1–100，默认 60。" },
               { name: "mem_busy_threshold", type: "integer", req: "可选", desc: "内存繁忙阈值，1–100，默认 85。" },
+              { name: "idle_window_min", type: "integer", req: "可选", desc: "空闲窗口，1–1440 分钟，默认 30；连续该时长未达到繁忙阈值才视为空闲。" },
               { name: "agent_api_enabled", type: "boolean", req: "可选", desc: "是否开放 /api/v1，默认 true。" },
               { name: "default_range", type: "string", req: "可选", desc: "默认时序范围：1h | 6h | 24h | 7d。" },
               { name: "spark_points", type: "integer", req: "可选", desc: "迷你趋势点数，10–240，默认 60。" }

@@ -28,6 +28,7 @@ type NumericKey =
   | "cpu_busy_threshold"
   | "gpu_busy_threshold"
   | "mem_busy_threshold"
+  | "idle_window_min"
   | "retention_days";
 
 interface NumericRule {
@@ -48,7 +49,8 @@ const COLLECTION_RULES: NumericRule[] = [
 const THRESHOLD_RULES: NumericRule[] = [
   { key: "cpu_busy_threshold", label: "CPU 繁忙阈值", hint: "CPU 使用率达到该值即视为繁忙。", min: 1, max: 100, unit: "%" },
   { key: "gpu_busy_threshold", label: "GPU 繁忙阈值", hint: "GPU 平均利用率达到该值即视为繁忙。", min: 1, max: 100, unit: "%" },
-  { key: "mem_busy_threshold", label: "内存繁忙阈值", hint: "内存占用率达到该值即视为繁忙。", min: 1, max: 100, unit: "%" }
+  { key: "mem_busy_threshold", label: "内存繁忙阈值", hint: "内存占用率达到该值即视为繁忙。", min: 1, max: 100, unit: "%" },
+  { key: "idle_window_min", label: "空闲窗口", hint: "连续多久未达到繁忙阈值才视为空闲；用于过滤周期性高峰。", min: 1, max: 1440, unit: "分钟" }
 ];
 
 const RETENTION_RULES: NumericRule[] = [
@@ -69,6 +71,7 @@ const EDITABLE_KEYS = [
   "cpu_busy_threshold",
   "gpu_busy_threshold",
   "mem_busy_threshold",
+  "idle_window_min",
   "agent_api_enabled"
 ] as const;
 
@@ -217,6 +220,7 @@ export function SettingsPage() {
         cpu_busy_threshold: draft.cpu_busy_threshold,
         gpu_busy_threshold: draft.gpu_busy_threshold,
         mem_busy_threshold: draft.mem_busy_threshold,
+        idle_window_min: draft.idle_window_min,
         agent_api_enabled: draft.agent_api_enabled
       });
       setBase(next);
@@ -285,7 +289,7 @@ export function SettingsPage() {
               </Panel>
 
               <Panel title="采集与判定" icon={<Gauge size={14} strokeWidth={1.6} />}>
-                <p className="panel-desc">控制被控端上报节奏、离线判定与繁忙阈值，保存后对新上报生效。</p>
+                <p className="panel-desc">控制被控端上报节奏、离线判定、繁忙阈值与空闲窗口，保存后对新上报生效。</p>
                 <div className="settings-grid settings-grid--3">
                   {COLLECTION_RULES.map((rule) => (
                     <NumericField

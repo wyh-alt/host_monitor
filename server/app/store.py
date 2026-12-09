@@ -13,6 +13,7 @@ from . import config, db, security
 _latest: dict[str, dict] = {}
 _state: dict[str, str] = {}
 _busy: dict[str, bool] = {}
+_last_busy: dict[str, int] = {}
 _last_sample: dict[str, int] = {}
 _busy_event_at: dict[str, int] = {}
 _BUSY_EVENT_COOLDOWN = 180
@@ -108,6 +109,7 @@ _SETTING_BOUNDS = {
     "cpu_busy_threshold": (1, 100),
     "gpu_busy_threshold": (1, 100),
     "mem_busy_threshold": (1, 100),
+    "idle_window_min": (1, 1440),
     "spark_points": (10, 240),
     "default_range": ("1h", "6h", "24h", "7d"),
 }
@@ -136,6 +138,7 @@ def update_settings(patch: dict) -> dict:
             value = str(value).strip()[:64]
         current[key] = value
         security.set_setting(key, value)
+    _recompute_idle_window(current)
     return current
 
 
@@ -446,6 +449,8 @@ def save_report(host: dict, body: dict, ip: str) -> dict:
         add_event(host_id, "info", "busy", f"主机「{name}」负载回落")
         _busy_event_at[host_id] = server_ts
     _busy[host_id] = busy
+    if busy:
+        _last_busy[host_id] = server_ts
 
     return {
         "ok": True, "status": "approved", "server_time": server_ts,
@@ -469,6 +474,32 @@ def prime_state() -> None:
         _state[row["id"]] = "online" if online else "offline"
         snapshot = _latest.get(row["id"])
         _busy[row["id"]] = compute_busy((snapshot or {}).get("metrics") or {}, settings)
+    _recompute_idle_window(settings, now)
+
+
+def _recompute_idle_window(settings: dict | None = None, now: int | None = None) -> None:
+    """从样本回填最近一次高负载时间；只保留窗口内的记录。"""
+    settings = settings or get_settings()
+    now = now if now is not None else db.now()
+    window = max(1, int(settings.get("idle_window_min", 30))) * 60
+    rows = db.query(
+        "SELECT host_id, MAX(ts) AS last_busy FROM samples "
+        "WHERE ts >= ? AND (cpu >= ? OR gpu >= ? OR mem_pct >= ?) "
+        "GROUP BY host_id",
+        (
+            now - window,
+            settings["cpu_busy_threshold"],
+            settings["gpu_busy_threshold"],
+            settings["mem_busy_threshold"],
+        ),
+    )
+    recent = {row["host_id"]: int(row["last_busy"]) for row in rows if row["last_busy"] is not None}
+    _last_busy.clear()
+    for host_id, busy in _busy.items():
+        if busy:
+            _last_busy[host_id] = now
+        elif host_id in recent:
+            _last_busy[host_id] = recent[host_id]
 
 
 def check_offline(settings: dict | None = None) -> None:
@@ -525,8 +556,12 @@ def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None
     cpu_pct = _f(cpu.get("percent"))
     mem_pct = _f(mem.get("percent"))
     gpu_util = agg["util"] if gpus else None
+    window_sec = max(1, int(settings.get("idle_window_min", 30))) * 60
+    last_busy = _last_busy.get(host["id"])
+    idle_for = (now - last_busy) if last_busy else None
+    stable = last_busy is None or (idle_for is not None and idle_for >= window_sec)
     idle = bool(
-        online and not busy
+        online and not busy and stable
         and (cpu_pct or 0) <= 25
         and (gpu_util is None or gpu_util <= 10)
         and (mem_pct or 0) <= 70
@@ -550,6 +585,8 @@ def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None
         "state": "online" if online else "offline",
         "busy": bool(busy),
         "idle": idle,
+        "last_busy_at": last_busy,
+        "idle_for_sec": idle_for,
         "ip": host["ip"],
         "os": host["os"],
         "agent_version": host["agent_version"],
@@ -676,6 +713,7 @@ def build_overview(include_pending: bool = False) -> dict:
             "cpu_busy_threshold": settings["cpu_busy_threshold"],
             "gpu_busy_threshold": settings["gpu_busy_threshold"],
             "mem_busy_threshold": settings["mem_busy_threshold"],
+            "idle_window_min": settings["idle_window_min"],
         },
     }
 
@@ -883,6 +921,9 @@ def find_idle_hosts(params: dict) -> dict:
     limit = max(1, min(50, int(params.get("limit", 5))))
 
     overview = build_overview()
+    idle_window_min = int(overview["settings"].get("idle_window_min", 30))
+    idle_window_sec = max(1, idle_window_min) * 60
+    now = overview["generated_at"]
     candidates = []
     rejected = 0
     for host in overview["hosts"]:
@@ -891,6 +932,13 @@ def find_idle_hosts(params: dict) -> dict:
         if group and host["group"] != group:
             continue
         if tag and tag not in (host["tags"] or []):
+            continue
+        if host["busy"]:
+            rejected += 1
+            continue
+        last_busy = host.get("last_busy_at")
+        if last_busy and now - last_busy < idle_window_sec:
+            rejected += 1
             continue
         gpus = host["gpus"] or []
         if require_gpu and not gpus:
@@ -928,6 +976,7 @@ def find_idle_hosts(params: dict) -> dict:
         if scored:
             score, best_gpu, util, free = max(scored, key=lambda x: x[0])
             reasons = [
+                f"近 {idle_window_min} 分钟无高负载",
                 f"GPU{best_gpu.get('index')} 利用率 {util:.0f}%",
                 f"可用显存 {_gb(free)}",
                 f"CPU 负载 {cpu_value:.0f}%",
@@ -938,7 +987,11 @@ def find_idle_hosts(params: dict) -> dict:
                 0.55 * (1 - min(cpu_value, 100) / 100)
                 + 0.45 * (1 - min(mem_value, 100) / 100)
             )
-            reasons = [f"CPU 负载 {cpu_value:.0f}%", f"内存占用 {mem_value:.0f}%"]
+            reasons = [
+                f"近 {idle_window_min} 分钟无高负载",
+                f"CPU 负载 {cpu_value:.0f}%",
+                f"内存占用 {mem_value:.0f}%",
+            ]
 
         candidates.append({
             "host_id": host["id"],
@@ -967,6 +1020,7 @@ def find_idle_hosts(params: dict) -> dict:
             "require_gpu": require_gpu, "min_free_gpu_mb": min_free // (1024 * 1024),
             "max_gpu_util": max_gpu_util, "max_cpu": max_cpu, "max_mem_pct": max_mem,
             "group": group or None, "tag": tag or None, "limit": limit,
+            "idle_window_min": idle_window_min,
         },
         "candidates": candidates[:limit],
         "rejected": rejected,
@@ -1047,6 +1101,7 @@ def delete_host(host_id: str) -> None:
     _latest.pop(host_id, None)
     _state.pop(host_id, None)
     _busy.pop(host_id, None)
+    _last_busy.pop(host_id, None)
     _last_sample.pop(host_id, None)
 
 

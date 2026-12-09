@@ -19,7 +19,9 @@ export function ModelSections() {
             { name: "status", type: "string", req: "—", desc: "pending | approved | disabled。" },
             { name: "state", type: "string", req: "—", desc: "online | offline；由心跳与离线阈值推导。" },
             { name: "busy", type: "boolean", req: "—", desc: "CPU / GPU / 内存任一超过阈值。" },
-            { name: "idle", type: "boolean", req: "—", desc: "在线且不繁忙、CPU ≤ 25%、GPU ≤ 10%、内存 ≤ 70%。" },
+            { name: "idle", type: "boolean", req: "—", desc: "在线、不繁忙、空闲窗口内无高负载，且 CPU ≤ 25%、GPU ≤ 10%、内存 ≤ 70%。" },
+            { name: "last_busy_at", type: "integer | null", req: "—", desc: "最近一次达到繁忙阈值的时间；从未繁忙为 null。" },
+            { name: "idle_for_sec", type: "integer | null", req: "—", desc: "距最近一次繁忙的秒数；从未繁忙为 null。" },
             { name: "ip", type: "string", req: "—", desc: "局域网 IPv4。" },
             { name: "os", type: "string", req: "—", desc: "操作系统名称。" },
             { name: "agent_version", type: "string", req: "—", desc: "Agent 版本。" },
@@ -162,6 +164,7 @@ export function ModelSections() {
             { name: "cpu_busy_threshold", type: "integer", req: "—", desc: "CPU 繁忙阈值。" },
             { name: "gpu_busy_threshold", type: "integer", req: "—", desc: "GPU 繁忙阈值。" },
             { name: "mem_busy_threshold", type: "integer", req: "—", desc: "内存繁忙阈值。" },
+            { name: "idle_window_min", type: "integer", req: "—", desc: "空闲窗口，分钟；连续该时长未达到繁忙阈值才判定为空闲。" },
             { name: "agent_api_enabled", type: "boolean", req: "—", desc: "Agent API 开关。" },
             { name: "default_range", type: "string", req: "—", desc: "默认范围。" },
             { name: "spark_points", type: "integer", req: "—", desc: "迷你趋势点数。" }

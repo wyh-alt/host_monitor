@@ -336,6 +336,7 @@ HTTP 状态码：400 参数错误、401 未认证、403 无权限/未审批、40
 
 - `require_gpu=false` 时返回无 GPU 主机（`gpus: []`）。
 - `score` 保留两位小数，越大越空闲。
+- 候选主机还会检查「空闲窗口」：最近 `idle_window_min` 分钟（默认 30）内不能出现过繁忙阈值；周期性高峰不会立即被当作空闲。从未出现过繁忙的主机不受窗口限制。
 - 只有上报了 `util` 的 GPU 参与候选与 `gpu_total` 统计；Intel/AMD 集显与未知驱动的显卡会被跳过，避免被误判为「0% 空闲」。集显信息仍保留在单机详情的硬件配置中。
 
 ### 3.5 单机
@@ -386,6 +387,7 @@ HTTP 状态码：400 参数错误、401 未认证、403 无权限/未审批、40
   "cpu_busy_threshold": 70,
   "gpu_busy_threshold": 60,
   "mem_busy_threshold": 85,
+  "idle_window_min": 30,
   "agent_api_enabled": true,
   "default_range": "1h"
 }

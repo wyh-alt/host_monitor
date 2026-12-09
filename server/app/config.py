@@ -41,6 +41,7 @@ DEFAULT_SETTINGS: dict = {
     "cpu_busy_threshold": 70,
     "gpu_busy_threshold": 60,
     "mem_busy_threshold": 85,
+    "idle_window_min": 30,
     "agent_api_enabled": True,
     "default_range": "1h",
     "spark_points": 60,

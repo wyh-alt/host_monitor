@@ -273,7 +273,7 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
           icon={<Gauge size={12} strokeWidth={1.7} />}
           label="空闲"
           value={stats.idle}
-          sub="可立即承接任务"
+          sub={`连续 ${data.settings?.idle_window_min ?? 30} 分钟无高峰`}
           tone={stats.idle > 0 ? "ok" : undefined}
         />
         <Kpi

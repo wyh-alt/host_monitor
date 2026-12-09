@@ -56,6 +56,8 @@ export interface HostSummary {
   state: HostState;
   busy: boolean;
   idle: boolean;
+  last_busy_at: number | null;
+  idle_for_sec: number | null;
   ip: string;
   os: string;
   agent_version: string;
@@ -115,6 +117,7 @@ export interface Overview {
     cpu_busy_threshold: number;
     gpu_busy_threshold: number;
     mem_busy_threshold: number;
+    idle_window_min: number;
   };
 }
 
@@ -240,6 +243,7 @@ export interface Settings {
   cpu_busy_threshold: number;
   gpu_busy_threshold: number;
   mem_busy_threshold: number;
+  idle_window_min: number;
   agent_api_enabled: boolean;
   default_range: string;
   spark_points: number;

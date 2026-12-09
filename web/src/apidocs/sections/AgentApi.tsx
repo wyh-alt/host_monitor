@@ -120,7 +120,7 @@ export function AgentApiSections() {
             dense
             rows={[
               { name: "generated_at", type: "integer", req: "—", desc: "生成时间。" },
-              { name: "criteria", type: "object", req: "—", desc: "实际生效的筛选条件与 limit。" },
+              { name: "criteria", type: "object", req: "—", desc: "实际生效的筛选条件、limit 与 idle_window_min。" },
               { name: "candidates", type: "array<Candidate>", req: "—", desc: "按 score 降序的候选。" },
               { name: "rejected", type: "integer", req: "—", desc: "因不满足条件被跳过的在线主机数。" }
             ]}
@@ -163,7 +163,7 @@ export function AgentApiSections() {
             title="响应片段"
             code={`{
   "generated_at": 1796800000,
-  "criteria": { "require_gpu": true, "min_free_gpu_mb": 8192, "max_gpu_util": 15, "max_cpu": 80, "max_mem_pct": 85, "group": null, "tag": null, "limit": 3 },
+  "criteria": { "require_gpu": true, "min_free_gpu_mb": 8192, "max_gpu_util": 15, "max_cpu": 80, "max_mem_pct": 85, "group": null, "tag": null, "limit": 3, "idle_window_min": 30 },
   "candidates": [
     {
       "host_id": "fdca9cd5dbab428cbb4c9ef2efed525d",
@@ -185,6 +185,7 @@ export function AgentApiSections() {
 
           <Callout tone="warn" title="使用注意">
             <ul>
+              <li>候选主机还会排除空闲窗口内出现过繁忙的主机；窗口由管理端「空闲窗口」配置（默认 30 分钟）。</li>
               <li>只统计有 <code>util</code> 的 GPU（通常为 NVIDIA 独显），集显不会被当作 0% 空闲卡。</li>
               <li>结果是瞬时快照，查询后目标可能立即被占用；关键任务请在调度侧做抢占/重试。</li>
               <li><code>online</code> 仅代表 30 秒内有心跳，不代表许可证、共享存储等业务条件可用。</li>
