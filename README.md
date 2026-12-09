@@ -95,7 +95,7 @@ Web 端集中展示所有主机的 CPU、GPU、内存、磁盘、网络、温度
 运行 `installer/Output/HostMonitor-Server-Setup-1.0.0.exe`：安装到 `C:\Program Files\HostMonitorServer`，
 创建「启动 Host Monitor 服务」开始菜单快捷方式与桌面快捷方式（默认勾选），并默认勾选「开机自动启动」。
 安装完成后自动启动托盘程序，托盘内可打开监控总览、管理配置、API 文档、数据目录与日志，或重启/退出服务。
-同时自动放行防火墙 8848。数据位于 `C:\ProgramData\HostMonitorServer\data`（首次启动生成管理员密码与 API Key）。
+同时自动放行防火墙 8848。数据位于 `C:\ProgramData\HostMonitorServer\data`（首次启动生成管理员密码与 API Key）。支持覆盖安装：安装器会先停止旧托盘/服务与旧计划任务，保留数据目录。
 
 **方式 B：源码运行**
 

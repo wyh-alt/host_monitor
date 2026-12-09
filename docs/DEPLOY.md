@@ -36,6 +36,7 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8848 --no-access-log
 - 安装完成后立即启动托盘程序（可在托盘打开监控/管理/API 文档、数据目录、日志，重启或退出）；
 - 放行防火墙 TCP 8848（域/专用网络）；
 - 数据与日志写入 `C:\ProgramData\HostMonitorServer\data`（`server.log` 5 MB × 3 轮转）。
+- 支持直接覆盖安装：安装前会停止旧托盘/服务、删除旧计划任务，保留数据目录与管理员密码/API Key。
 
 卸载时任务、防火墙规则与程序文件会移除，`ProgramData` 下的数据保留。
 

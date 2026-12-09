@@ -22,6 +22,8 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
+UsePreviousAppDir=yes
+CloseApplications=yes
 UninstallDisplayIcon={app}\hwm-server.exe
 SetupIconFile=..\server\assets\server.ico
 VersionInfoVersion={#MyAppVersion}
@@ -62,6 +64,11 @@ Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""Host Mon
 Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""Host Monitor 8848"" dir=in action=allow protocol=TCP localport=8848 profile=domain,private"; Flags: runhidden; StatusMsg: "放行 TCP 8848…"
 Filename: "{app}\hwm-server.exe"; Parameters: "--tray"; Description: "立即启动 Host Monitor 服务"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
+[InstallDelete]
+Type: files; Name: "{app}\server_install_task.ps1"
+Type: files; Name: "{autodesktop}\Host Monitor 服务端.lnk"
+Type: files; Name: "{autodesktop}\监控总览.lnk"
+
 [UninstallRun]
 Filename: "taskkill"; Parameters: "/IM hwm-server.exe /F"; Flags: runhidden; RunOnceId: "KillServer"
 Filename: "schtasks"; Parameters: "/Delete /F /TN ""HostMonitorServer"""; Flags: runhidden; RunOnceId: "TaskDelete"
@@ -75,11 +82,28 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   ErrorCode: Integer;
 begin
-  if (CurStep = ssPostInstall) and (not WizardSilent) then
+  if CurStep = ssPostInstall then
   begin
-    Sleep(1800);
-    ShellExec('open', 'http://localhost:8848/admin', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+    if not WizardIsTaskSelected('autostart') then
+      RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'HostMonitorServer');
+    if not WizardSilent then
+    begin
+      Sleep(1800);
+      ShellExec('open', 'http://localhost:8848/admin', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+    end;
   end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  { 覆盖安装：先停掉旧托盘/服务与旧计划任务，避免 exe 被占用 }
+  Exec('cmd.exe', '/c schtasks /End /TN "HostMonitorServer" >nul 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('cmd.exe', '/c schtasks /Delete /F /TN "HostMonitorServer" >nul 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('cmd.exe', '/c taskkill /IM hwm-server.exe /F >nul 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(1000);
+  Result := '';
 end;
 
 function InitializeSetup(): Boolean;
