@@ -65,14 +65,23 @@
 检查项：无 emoji、无渐变、无大面积彩色块；中文字体与等宽数字；表格对齐；
 1440 / 1024 宽度下无溢出；弹窗无遮挡；图表坐标轴标签完整。
 
+## 服务端托盘与启动方式
+
+- `hwm-server.exe --tray`：服务在后台线程启动，`/healthz` 返回 200；通知区域出现「Host Monitor 服务端」图标，托盘菜单包含状态、打开监控总览/管理配置/API 文档、数据目录、日志、开机自启、重启、退出。
+- 托盘「退出」：服务正常停止，8849 测试端口关闭；无残留 uvicorn 线程。
+- `hwm-server.exe --headless`：无托盘启动，`/healthz` 返回 200，供计划任务/Windows 服务使用。
+- 开机自启注册表读写：`HKCU\...\Run` 的 `HostMonitorServer` 值可写入、读取、删除。
+- 安装包：默认勾选「开机自动启动」，创建开始菜单「启动 Host Monitor 服务」和桌面快捷方式；安装器编译通过（本机未执行覆盖安装，避免影响现有服务）。
+- 与服务端安装包一致，托盘图标使用 `server/assets/server.ico`；单文件约 33 MB。
+
 ## 打包产物
 
 | 产物 | 路径 | 大小 |
 |------|------|------|
 | 被控端安装包 | `installer/Output/HostMonitor-Agent-Setup-1.0.0.exe` | 约 19.7 MB |
 | 被控端单文件 | `agent/dist/hwm-agent.exe` | 约 18.2 MB |
-| 服务端安装包 | `installer/Output/HostMonitor-Server-Setup-1.0.0.exe` | 约 30.3 MB |
-| 服务端单文件 | `server/dist/hwm-server.exe` | 约 29.0 MB |
+| 服务端安装包 | `installer/Output/HostMonitor-Server-Setup-1.0.0.exe` | 约 34.4 MB |
+| 服务端单文件 | `server/dist/hwm-server.exe` | 约 33.0 MB |
 | 前端构建 | `web/dist/` | 约 1.5 MB |
 
 ## 已知限制

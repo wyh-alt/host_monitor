@@ -11,18 +11,19 @@ if not WEB_DIST.exists():
     raise SystemExit("缺少 web/dist，请先在 web/ 执行 pnpm build")
 
 hidden = []
-for package in ("uvicorn", "fastapi", "starlette", "websockets", "pydantic", "anyio"):
+for package in ("uvicorn", "fastapi", "starlette", "websockets", "pydantic", "anyio", "pystray"):
     hidden += collect_submodules(package)
+hidden += ["pystray._win32", "PIL.Image", "PIL.ImageDraw", "PIL.ImageFont"]
 
 a = Analysis(
     [str(ROOT / "hwm_server_entry.py")],
     pathex=[str(ROOT)],
     binaries=[],
-    datas=[(str(WEB_DIST), "web/dist")],
+    datas=[(str(WEB_DIST), "web/dist"), (str(ROOT / "assets" / "server.ico"), "assets")],
     hiddenimports=hidden,
     hookspath=[],
     runtime_hooks=[],
-    excludes=["tkinter", "matplotlib", "numpy", "PIL", "pytest"],
+    excludes=["tkinter", "matplotlib", "numpy", "pytest"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
@@ -39,5 +40,5 @@ exe = EXE(
     upx=False,
     console=False,
     disable_windowed_traceback=False,
-    icon=str(ROOT / "app" / "assets" / "server.ico") if (ROOT / "app" / "assets" / "server.ico").exists() else None,
+    icon=str(ROOT / "assets" / "server.ico") if (ROOT / "assets" / "server.ico").exists() else None,
 )

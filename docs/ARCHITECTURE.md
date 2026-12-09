@@ -52,7 +52,7 @@
 └────────────────────────────────────────────────────────────────┘
 ```
 
-- **服务端**：单进程。`0.0.0.0:8848`，同时提供 API、监控 Web、管理 Web、WebSocket。
+- **服务端**：单进程。`0.0.0.0:8848`，同时提供 API、监控 Web、管理 Web、WebSocket。Windows 安装包默认以托盘程序启动，提供启动/停止/重启、打开各页面、日志与开机自启；无人值守时可用 `--headless` 注册计划任务或 Windows 服务。
 - **被控端**：单文件 exe，首次运行弹出登记窗口，登记成功写入 `%ProgramData%\HostMonitor\agent.json`，随后最小化到托盘；开机自启通过注册表 `Run` 项。
 - **数据**：SQLite `server/data/monitor.db`，样本默认保留 14 天，逐小时清理。
 
@@ -63,6 +63,7 @@ server/                 FastAPI 服务端
   app/                  main.py / db.py / auth.py / routers/ / services/
   data/                 SQLite 与密钥（运行时生成，不入库）
   requirements.txt
+  tray_controller.py    系统托盘与服务生命周期
   run_server.bat
 agent/                  Windows 被控端
   hwm_agent/            collector.py / registration.py / tray.py / client.py / config.py

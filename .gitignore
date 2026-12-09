@@ -39,6 +39,7 @@ web/.vite/
 # 构建产物与安装包
 server/build/
 server/dist/
+server/pack-*/
 agent/build/
 agent/dist/
 /build/

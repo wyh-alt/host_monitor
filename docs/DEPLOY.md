@@ -31,18 +31,19 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8848 --no-access-log
 **安装包方式**：运行 `installer/Output/HostMonitor-Server-Setup-1.0.0.exe`，会自动完成：
 
 - 安装 `hwm-server.exe` 到 `C:\Program Files\HostMonitorServer`；
+- 创建「启动 Host Monitor 服务」开始菜单快捷方式，并默认创建桌面快捷方式；
+- 默认勾选「开机自动启动」，写入当前用户 `HKCU\...\Run`，登录后自动启动托盘与服务；
+- 安装完成后立即启动托盘程序（可在托盘打开监控/管理/API 文档、数据目录、日志，重启或退出）；
 - 放行防火墙 TCP 8848（域/专用网络）；
-- 注册计划任务 `HostMonitorServer`（开机自启，SYSTEM 身份）；
-- 立即启动服务，安装完成后打开管理端；
 - 数据与日志写入 `C:\ProgramData\HostMonitorServer\data`（`server.log` 5 MB × 3 轮转）。
 
 卸载时任务、防火墙规则与程序文件会移除，`ProgramData` 下的数据保留。
 
-首次启动生成：
+首次启动生成（安装版目录为 `C:\ProgramData\HostMonitorServer\data`，源码模式为 `server/data`）：
 
-- `server/data/monitor.db`
-- `server/data/admin-password.txt`（初始管理员密码）
-- `server/data/agent-api-key.txt`（默认只读 API Key）
+- `monitor.db`
+- `admin-password.txt`（初始管理员密码）
+- `agent-api-key.txt`（默认只读 API Key）
 
 打开 `http://<服务器IP>:8848/admin`，用 `admin` + 初始密码登录，**立即在「系统设置 → 修改密码」中更换密码**。
 
@@ -65,24 +66,31 @@ sudo ufw allow from 192.168.0.0/16 to any port 8848 proto tcp
 
 ### 2.4 开机自启
 
-**方式一：任务计划程序（推荐，无需登录）**
+**方式一：安装包默认（当前用户登录后，托盘）**
+
+安装时「开机自动启动」默认勾选，会写入：
+
+```text
+HKCU\Software\Microsoft\Windows\CurrentVersion\Run
+  HostMonitorServer = "C:\Program Files\HostMonitorServer\hwm-server.exe" --tray
+```
+
+用户登录后自动显示托盘并启动服务。托盘菜单里的「开机自动启动」可随时切换；
+该方式依赖桌面登录，适合有登录会话的工作站或机房管理机。
+
+**方式二：无人登录常开（headless + 计划任务）**
+
+如果服务器需要开机即运行、不依赖用户登录，先取消安装包的用户自启，再创建计划任务：
 
 ```powershell
 schtasks /Create /TN "HostMonitorServer" /SC ONSTART /RU "SYSTEM" /RL HIGHEST /F `
-  /TR "cmd /c cd /d C:\HostMonitor\server && python -m uvicorn app.main:app --host 0.0.0.0 --port 8848 --no-access-log"
+  /TR "\"C:\Program Files\HostMonitorServer\hwm-server.exe\" --headless"
 ```
 
-注意：以 SYSTEM 运行时，数据目录建议使用绝对路径并确保可写：
+headless 模式不显示托盘，但使用同一套服务与数据目录（`%ProgramData%\HostMonitorServer\data`）。
+如需自定义端口或数据目录，用一个批处理先 `set HWM_PORT=...` / `set HWM_DATA_DIR=...`，再把该批处理作为任务程序。
 
-```powershell
-setx HWM_DATA_DIR "C:\ProgramData\HostMonitorServer\data" /M
-```
-
-**方式二：当前用户登录后启动**
-
-把 `server\run_server.bat` 的快捷方式放入 `shell:startup`。
-
-**方式三：NSSM / WinSW 注册为 Windows 服务**（适合长期运维），启动命令同上。
+**方式三：NSSM / WinSW 注册为 Windows 服务**（适合长期运维），启动参数使用 `--headless`。
 
 ### 2.5 反向代理与 HTTPS（跨网段时）
 
