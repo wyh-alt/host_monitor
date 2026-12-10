@@ -586,8 +586,8 @@ def _sparklines(settings: dict) -> dict[str, dict[str, list[float]]]:
 
 
 def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None,
-              spark: dict | None = None, avg_host: dict | None = None,
-              avg_gpus: dict[int, dict] | None = None) -> dict:
+              spark: dict | None = None, peak_host: dict | None = None,
+              peak_gpus: dict[int, dict] | None = None) -> dict:
     now = now or db.now()
     host = row_to_host(row) if not isinstance(row, dict) else row
     metrics = (snapshot or {}).get("metrics") or {}
@@ -618,8 +618,19 @@ def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None
         and (mem_pct or 0) <= 70
     )
     gpu_activity = _gpu_last_active.get(host["id"], {})
-    avg_host = avg_host or {}
-    avg_gpus = avg_gpus or {}
+    peak_host = peak_host or {}
+    peak_gpus = peak_gpus or {}
+    peak_cpu = _f(peak_host.get("cpu"))
+    peak_gpu = _f(peak_host.get("gpu"))
+    peak_mem = _f(peak_host.get("mem"))
+    peak_busy = bool(
+        online and (
+            (last_busy is not None and now - last_busy < window_sec)
+            or (peak_cpu if peak_cpu is not None else cpu_pct or 0) >= settings["cpu_busy_threshold"]
+            or (peak_gpu if peak_gpu is not None else gpu_util or 0) >= settings["gpu_busy_threshold"]
+            or (peak_mem if peak_mem is not None else mem_pct or 0) >= settings["mem_busy_threshold"]
+        )
+    )
     gpu_payload = []
     for gpu in gpus:
         util = _f(gpu.get("util"))
@@ -629,9 +640,9 @@ def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None
             online and util is not None and util <= 10
             and (last_active is None or now - last_active >= window_sec)
         )
-        gpu_avg = avg_gpus.get(index) or {}
-        avg_used = _i(gpu_avg.get("mem_used")) if gpu_avg else None
-        avg_total = _i(gpu_avg.get("mem_total")) if gpu_avg else None
+        gpu_peak = peak_gpus.get(index) or {}
+        peak_used = _i(gpu_peak.get("mem_used")) if gpu_peak else None
+        peak_total = _i(gpu_peak.get("mem_total")) if gpu_peak else None
         gpu_payload.append({
             "index": gpu.get("index"),
             "name": gpu.get("name"),
@@ -646,12 +657,12 @@ def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None
             "idle": gpu_is_idle,
             "last_active_at": last_active,
             "idle_for_sec": (now - last_active) if last_active else None,
-            "avg_util": _f(gpu_avg.get("util")) if gpu_avg else None,
-            "avg_mem_used": avg_used,
-            "avg_mem_percent": (
-                round(avg_used / avg_total * 100, 1) if avg_used is not None and avg_total else None
+            "peak_util": _f(gpu_peak.get("util")) if gpu_peak else None,
+            "peak_mem_used": peak_used,
+            "peak_mem_percent": (
+                round(peak_used / peak_total * 100, 1) if peak_used is not None and peak_total else None
             ),
-            "avg_temp": _f(gpu_avg.get("temp")) if gpu_avg else None,
+            "peak_temp": _f(gpu_peak.get("temp")) if gpu_peak else None,
         })
     process_list = sorted(
         (snapshot or {}).get("processes") or [],
@@ -674,11 +685,12 @@ def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None
         "idle": idle,
         "last_busy_at": last_busy,
         "idle_for_sec": idle_for,
-        "avg_cpu": _f(avg_host.get("cpu")),
-        "avg_gpu": _f(avg_host.get("gpu")),
-        "avg_mem": _f(avg_host.get("mem")),
-        "avg_mem_used": _i(avg_host.get("mem_used")) if avg_host else None,
-        "avg_window_min": max(1, int(settings.get("idle_window_min", 30))),
+        "peak_cpu": peak_cpu,
+        "peak_gpu": peak_gpu,
+        "peak_mem": peak_mem,
+        "peak_busy": peak_busy,
+        "peak_mem_used": _i(peak_host.get("mem_used")) if peak_host else None,
+        "peak_window_min": max(1, int(settings.get("idle_window_min", 30))),
         "ip": host["ip"],
         "os": host["os"],
         "agent_version": host["agent_version"],
@@ -736,18 +748,18 @@ def _snapshot_for(host_id: str) -> dict | None:
     return None
 
 
-def _window_averages(settings: dict, now: int) -> tuple[dict, dict]:
-    """最近空闲窗口内的主机/GPU 平均占用，用于前端的「窗口均值」模式。"""
+def _window_peaks(settings: dict, now: int) -> tuple[dict, dict]:
+    """最近空闲窗口内的主机/GPU 峰值占用，用于前端的「窗口峰值」模式。"""
     window = max(1, int(settings.get("idle_window_min", 30))) * 60
     start = now - window
     host_rows = db.query(
-        "SELECT host_id, AVG(cpu) AS cpu, AVG(mem_pct) AS mem, AVG(mem_used) AS mem_used, AVG(gpu) AS gpu "
+        "SELECT host_id, MAX(cpu) AS cpu, MAX(mem_pct) AS mem, MAX(mem_used) AS mem_used, MAX(gpu) AS gpu "
         "FROM samples WHERE ts >= ? GROUP BY host_id",
         (start,),
     )
     gpu_rows = db.query(
-        "SELECT host_id, gpu_index, AVG(util) AS util, AVG(mem_used) AS mem_used, "
-        "AVG(mem_total) AS mem_total, AVG(temp) AS temp "
+        "SELECT host_id, gpu_index, MAX(util) AS util, MAX(mem_used) AS mem_used, "
+        "MAX(mem_total) AS mem_total, MAX(temp) AS temp "
         "FROM gpu_samples WHERE ts >= ? GROUP BY host_id, gpu_index",
         (start,),
     )
@@ -771,7 +783,7 @@ def build_overview(include_pending: bool = False) -> dict:
     now = db.now()
     rows = db.query("SELECT * FROM hosts ORDER BY lower(display_name)")
     sparks = _sparklines(settings)
-    avg_hosts, avg_gpus = _window_averages(settings, now)
+    peak_hosts, peak_gpus = _window_peaks(settings, now)
     hosts = []
     pending = 0
     for row in rows:
@@ -783,11 +795,11 @@ def build_overview(include_pending: bool = False) -> dict:
             continue
         hosts.append(summarize(
             row, _snapshot_for(row["id"]), settings, now, sparks.get(row["id"]),
-            avg_hosts.get(row["id"]), avg_gpus.get(row["id"]),
+            peak_hosts.get(row["id"]), peak_gpus.get(row["id"]),
         ))
 
     online = [h for h in hosts if h["state"] == "online"]
-    busy = [h for h in online if h["busy"]]
+    busy = [h for h in online if h["peak_busy"]]
     idle = [h for h in online if h["idle"]]
     # 只统计有利用率数据的 GPU（独显）；集显/未知驱动不参与算力口径
     gpus = [g for h in online for g in h["gpus"] if g.get("util") is not None]
@@ -847,10 +859,10 @@ def host_detail(host_id: str) -> dict | None:
     settings = get_settings()
     snapshot = _snapshot_for(host_id)
     spark = _sparklines(settings).get(host_id)
-    avg_hosts, avg_gpus = _window_averages(settings, db.now())
+    peak_hosts, peak_gpus = _window_peaks(settings, db.now())
     summary = summarize(
         row, snapshot, settings, spark=spark,
-        avg_host=avg_hosts.get(host_id), avg_gpus=avg_gpus.get(host_id),
+        peak_host=peak_hosts.get(host_id), peak_gpus=peak_gpus.get(host_id),
     )
     host = row_to_host(row)
     host.update({

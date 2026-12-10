@@ -22,11 +22,12 @@ export function ModelSections() {
             { name: "idle", type: "boolean", req: "—", desc: "在线、不繁忙、空闲窗口内无高负载，且 CPU ≤ 25%、GPU ≤ 10%、内存 ≤ 70%。" },
             { name: "last_busy_at", type: "integer | null", req: "—", desc: "最近一次达到繁忙阈值的时间；从未繁忙为 null。" },
             { name: "idle_for_sec", type: "integer | null", req: "—", desc: "距最近一次繁忙的秒数；从未繁忙为 null。" },
-            { name: "avg_cpu", type: "number | null", req: "—", desc: "空闲窗口内 CPU 平均占用，%；无样本为 null。" },
-            { name: "avg_gpu", type: "number | null", req: "—", desc: "空闲窗口内 GPU 平均利用率，%；无样本为 null。" },
-            { name: "avg_mem", type: "number | null", req: "—", desc: "空闲窗口内内存平均占用，%；无样本为 null。" },
-            { name: "avg_mem_used", type: "integer | null", req: "—", desc: "空闲窗口内内存平均已用量，字节。" },
-            { name: "avg_window_min", type: "integer", req: "—", desc: "平均值所用窗口，分钟。" },
+            { name: "peak_cpu", type: "number | null", req: "—", desc: "空闲窗口内 CPU 峰值占用，%；无样本为 null。" },
+            { name: "peak_gpu", type: "number | null", req: "—", desc: "空闲窗口内 GPU 峰值利用率，%；无样本为 null。" },
+            { name: "peak_mem", type: "number | null", req: "—", desc: "空闲窗口内内存峰值占用，%；无样本为 null。" },
+            { name: "peak_mem_used", type: "integer | null", req: "—", desc: "空闲窗口内内存峰值已用量，字节。" },
+            { name: "peak_window_min", type: "integer", req: "—", desc: "峰值统计窗口，分钟。" },
+            { name: "peak_busy", type: "boolean", req: "—", desc: "窗口内峰值是否达到繁忙阈值。" },
             { name: "ip", type: "string", req: "—", desc: "局域网 IPv4。" },
             { name: "os", type: "string", req: "—", desc: "操作系统名称。" },
             { name: "agent_version", type: "string", req: "—", desc: "Agent 版本。" },
@@ -75,10 +76,10 @@ export function ModelSections() {
             { name: "idle", type: "boolean", req: "—", desc: "当前利用率 ≤10%，且空闲窗口内未出现 >10% 的使用。" },
             { name: "last_active_at", type: "integer | null", req: "—", desc: "最近一次利用率 >10% 的时间；从未活跃为 null。" },
             { name: "idle_for_sec", type: "integer | null", req: "—", desc: "距最近一次活跃的秒数；从未活跃为 null。" },
-            { name: "avg_util", type: "number | null", req: "—", desc: "空闲窗口内平均利用率，%。" },
-            { name: "avg_mem_used", type: "integer | null", req: "—", desc: "空闲窗口内平均显存占用，字节。" },
-            { name: "avg_mem_percent", type: "number | null", req: "—", desc: "空闲窗口内平均显存占用，%。" },
-            { name: "avg_temp", type: "number | null", req: "—", desc: "空闲窗口内平均温度，℃。" }
+            { name: "peak_util", type: "number | null", req: "—", desc: "空闲窗口内峰值利用率，%。" },
+            { name: "peak_mem_used", type: "integer | null", req: "—", desc: "空闲窗口内峰值显存占用，字节。" },
+            { name: "peak_mem_percent", type: "number | null", req: "—", desc: "空闲窗口内峰值显存占用，%。" },
+            { name: "peak_temp", type: "number | null", req: "—", desc: "空闲窗口内峰值温度，℃。" }
           ]}
         />
 

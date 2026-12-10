@@ -172,11 +172,11 @@ HTTP 状态码：400 参数错误、401 未认证、403 无权限/未审批、40
   "process_count": 231,
   "top_process": {"name": "blender.exe", "cpu": 320.5},
   "spark": {"cpu": [31.2, …60 点], "gpu": [3, …], "mem": [35.9, …]},
-  "avg_cpu": 38.1, "avg_gpu": 41.5, "avg_mem": 36.2, "avg_mem_used": 24800000000,
-  "avg_window_min": 30
+  "peak_cpu": 38.1, "peak_gpu": 41.5, "peak_mem": 36.2, "peak_mem_used": 24800000000,
+  "peak_window_min": 30
 }
 
-`avg_*` 为最近 `idle_window_min` 分钟的平均占用；GPU 还包含 `avg_util`、`avg_mem_used`、`avg_mem_percent`、`avg_temp`。前端「窗口均值 / 瞬时」只切换展示口径，不改变采集。
+`peak_*` 为最近 `idle_window_min` 分钟内的峰值占用；GPU 还包含 `peak_util`、`peak_mem_used`、`peak_mem_percent`、`peak_temp`。前端「窗口峰值 / 全局瞬时」只切换展示口径，不改变采集。
 ```
 
 `Event`：`{"id": 12, "ts": 1700000000, "host_id": "…", "host_name": "RENDER-01", "level": "info|warn|crit", "kind": "online|offline|registered|approved|disabled|busy|overheat", "message": "主机上线"}`

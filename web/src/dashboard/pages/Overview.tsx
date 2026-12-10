@@ -60,20 +60,22 @@ const RANGE_OPTIONS = [
 ] as const;
 
 type SortKey = "state" | "name" | "cpu" | "gpu" | "mem";
-type OccupancyMode = "avg" | "live";
+type OccupancyMode = "peak" | "instant";
 
 const OCCUPANCY_OPTIONS = [
-  { value: "avg", label: "窗口均值" },
-  { value: "live", label: "瞬时" }
+  { value: "peak", label: "窗口峰值" },
+  { value: "instant", label: "全局瞬时" }
 ] as const;
 
 function useOccupancyMode(storageKey: string): [OccupancyMode, (mode: OccupancyMode) => void] {
   const [mode, setMode] = useState<OccupancyMode>(() => {
     try {
       const saved = window.localStorage.getItem(storageKey);
-      return saved === "live" || saved === "avg" ? saved : "avg";
+      if (saved === "instant" || saved === "live") return "instant";
+      if (saved === "peak" || saved === "avg") return "peak";
+      return "peak";
     } catch {
-      return "avg";
+      return "peak";
     }
   });
   useEffect(() => {
@@ -169,19 +171,23 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
     const value = (host: HostSummary) => {
       switch (sortKey) {
         case "cpu":
-          return (hostMode === "avg" ? host.avg_cpu ?? host.cpu.percent : host.cpu.percent) ?? -1;
+          return (hostMode === "peak" ? host.peak_cpu ?? host.cpu.percent : host.cpu.percent) ?? -1;
         case "gpu":
-          return (hostMode === "avg" ? host.avg_gpu ?? host.gpu_util : host.gpu_util) ?? -1;
+          return (hostMode === "peak" ? host.peak_gpu ?? host.gpu_util : host.gpu_util) ?? -1;
         case "mem":
-          return (hostMode === "avg" ? host.avg_mem ?? host.memory.percent : host.memory.percent) ?? -1;
+          return (hostMode === "peak" ? host.peak_mem ?? host.memory.percent : host.memory.percent) ?? -1;
         case "state": {
           if (host.state === "offline") return 3;
-          const cpu = hostMode === "avg" ? host.avg_cpu ?? host.cpu.percent : host.cpu.percent;
-          const gpu = hostMode === "avg" ? host.avg_gpu ?? host.gpu_util : host.gpu_util;
-          const mem = hostMode === "avg" ? host.avg_mem ?? host.memory.percent : host.memory.percent;
-          const busy = (cpu ?? 0) >= (data?.settings?.cpu_busy_threshold ?? 70)
-            || (gpu ?? 0) >= (data?.settings?.gpu_busy_threshold ?? 60)
-            || (mem ?? 0) >= (data?.settings?.mem_busy_threshold ?? 85);
+          const cpu = hostMode === "peak" ? host.peak_cpu ?? host.cpu.percent : host.cpu.percent;
+          const gpu = hostMode === "peak" ? host.peak_gpu ?? host.gpu_util : host.gpu_util;
+          const mem = hostMode === "peak" ? host.peak_mem ?? host.memory.percent : host.memory.percent;
+          const busy = host.state === "online" && (
+            hostMode === "peak" && host.peak_busy !== undefined
+              ? host.peak_busy
+              : (cpu ?? 0) >= (data?.settings?.cpu_busy_threshold ?? 70)
+                || (gpu ?? 0) >= (data?.settings?.gpu_busy_threshold ?? 60)
+                || (mem ?? 0) >= (data?.settings?.mem_busy_threshold ?? 85)
+          );
           const idle = !busy && (cpu ?? 0) <= 25 && (gpu === null || gpu <= 10) && (mem ?? 0) <= 70;
           return busy ? 0 : idle ? 2 : 1;
         }
@@ -209,12 +215,12 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
           .map((gpu) => ({
             host,
             gpu,
-            util: gpuMode === "avg" ? gpu.avg_util ?? gpu.util : gpu.util,
-            memUsed: gpuMode === "avg" ? gpu.avg_mem_used ?? gpu.mem_used : gpu.mem_used
+            util: gpuMode === "peak" ? gpu.peak_util ?? gpu.util : gpu.util,
+            memUsed: gpuMode === "peak" ? gpu.peak_mem_used ?? gpu.mem_used : gpu.mem_used
           }))
       );
     const isIdle = (row: (typeof all)[number]) =>
-      gpuMode === "avg" ? row.gpu.idle === true : (row.gpu.util ?? 100) <= 10;
+      gpuMode === "peak" ? row.gpu.idle === true : (row.gpu.util ?? 100) <= 10;
     const idle = all.filter(isIdle).length;
     const rows = all
       .sort((a, b) => (a.util ?? 101) - (b.util ?? 101))
@@ -312,7 +318,7 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
           icon={<Flame size={12} strokeWidth={1.7} />}
           label="繁忙"
           value={stats.busy}
-          sub="CPU 或 GPU 高负载"
+          sub="窗口内出现过高负载"
           tone={stats.busy > 0 ? "warn" : undefined}
         />
         <Kpi
@@ -431,7 +437,7 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
         <Panel
           title="主机清单"
           icon={<Server size={14} strokeWidth={1.7} />}
-          subtitle={`${hosts.length} 台 · ${hostMode === "avg" ? "窗口均值" : "瞬时"}`}
+          subtitle={`${hosts.length} 台 · ${hostMode === "peak" ? "窗口峰值" : "全局瞬时"}`}
           actions={
             <div className="row">
               <Segmented value={hostMode} options={[...OCCUPANCY_OPTIONS]} onChange={setHostMode} />
@@ -523,14 +529,17 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
                   </tr>
                 ) : (
                   hosts.map((host) => {
-                    const cpuValue = hostMode === "avg" ? host.avg_cpu ?? host.cpu.percent : host.cpu.percent;
-                    const gpuValue = hostMode === "avg" ? host.avg_gpu ?? host.gpu_util : host.gpu_util;
-                    const memValue = hostMode === "avg" ? host.avg_mem ?? host.memory.percent : host.memory.percent;
-                    const memUsed = hostMode === "avg" ? host.avg_mem_used ?? host.memory.used : host.memory.used;
-                    const busyValue = host.state === "online" && (
+                    const cpuValue = hostMode === "peak" ? host.peak_cpu ?? host.cpu.percent : host.cpu.percent;
+                    const gpuValue = hostMode === "peak" ? host.peak_gpu ?? host.gpu_util : host.gpu_util;
+                    const memValue = hostMode === "peak" ? host.peak_mem ?? host.memory.percent : host.memory.percent;
+                    const memUsed = hostMode === "peak" ? host.peak_mem_used ?? host.memory.used : host.memory.used;
+                    const busyFromValues = host.state === "online" && (
                       (cpuValue ?? 0) >= (data.settings?.cpu_busy_threshold ?? 70)
                       || (gpuValue ?? 0) >= (data.settings?.gpu_busy_threshold ?? 60)
                       || (memValue ?? 0) >= (data.settings?.mem_busy_threshold ?? 85)
+                    );
+                    const busyValue = host.state === "online" && (
+                      hostMode === "peak" ? host.peak_busy ?? busyFromValues : busyFromValues
                     );
                     const idleValue = host.state === "online" && !busyValue
                       && (cpuValue ?? 0) <= 25

@@ -17,10 +17,10 @@ export interface GpuMetric {
   idle?: boolean;
   last_active_at?: number | null;
   idle_for_sec?: number | null;
-  avg_util?: number | null;
-  avg_mem_used?: number | null;
-  avg_mem_percent?: number | null;
-  avg_temp?: number | null;
+  peak_util?: number | null;
+  peak_mem_used?: number | null;
+  peak_mem_percent?: number | null;
+  peak_temp?: number | null;
 }
 
 export interface DiskMetric {
@@ -65,11 +65,12 @@ export interface HostSummary {
   idle: boolean;
   last_busy_at: number | null;
   idle_for_sec: number | null;
-  avg_cpu?: number | null;
-  avg_gpu?: number | null;
-  avg_mem?: number | null;
-  avg_mem_used?: number | null;
-  avg_window_min?: number;
+  peak_cpu?: number | null;
+  peak_gpu?: number | null;
+  peak_mem?: number | null;
+  peak_mem_used?: number | null;
+  peak_window_min?: number;
+  peak_busy?: boolean;
   ip: string;
   os: string;
   agent_version: string;
