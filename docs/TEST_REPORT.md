@@ -73,7 +73,7 @@
 - `tools/smoke_test.py` 28/28、`tools/test_flows.py` 16/16 通过；服务端单文件与安装包已重新构建。
 - `hosts.last_busy_at` 已持久化；实测高峰→波谷后重启服务，`idle` 仍为 false，`last_busy_at` 保留。
 - GPU 资源板：逐卡记录 `gpu_last_active_json`；GPU 利用率从 95% 回落到 3% 后，`gpu.idle=false`；重启后仍为 false，`gpu_idle` 不计入该卡。
-- 构建标记 `2026-12-10-peak` 可通过 `/healthz` 的 `build` 字段确认。
+- 构建标记 `2026-12-10-light-icon` 可通过 `/healthz` 的 `build` 字段确认。
 
 ## 占用口径切换
 
@@ -90,6 +90,12 @@
 - 开机自启注册表读写：`HKCU\...\Run` 的 `HostMonitorServer` 值可写入、读取、删除。
 - 安装包：默认勾选「开机自动启动」，创建开始菜单「启动 Host Monitor 服务」和桌面快捷方式；安装器编译通过（本机未执行覆盖安装，避免影响现有服务）。
 - 与服务端安装包一致，托盘图标使用 `server/assets/server.ico`；单文件约 33 MB。
+
+## 图标主题
+
+- 程序 / 托盘 / 安装包统一改为浅色图标：白色圆角底 + 品牌蓝三柱，与 `web/public/favicon.svg` 一致。
+- 已从 `hwm-agent.exe`、`hwm-server.exe`、两个安装包中提取图标核对，均为浅色版本；服务端托盘加载 `server/assets/server.ico`。
+- 旧版 Windows 图标缓存可能在覆盖安装后短暂显示旧深色图标，重启资源管理器或重新登录即可刷新。
 
 ## 打包产物
 
