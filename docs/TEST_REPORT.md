@@ -101,9 +101,9 @@
 
 | 产物 | 路径 | 大小 |
 |------|------|------|
-| 被控端安装包 | `installer/Output/HostMonitor-Agent-Setup-1.0.0.exe` | 约 19.7 MB |
+| 被控端安装包 | `installer/Output/HostMonitor-Agent-Setup-1.0.0-light.exe` | 约 19.7 MB |
 | 被控端单文件 | `agent/dist/hwm-agent.exe` | 约 18.2 MB |
-| 服务端安装包 | `installer/Output/HostMonitor-Server-Setup-1.0.0.exe` | 约 34.4 MB |
+| 服务端安装包 | `installer/Output/HostMonitor-Server-Setup-1.0.0-light.exe` | 约 34.4 MB |
 | 服务端单文件 | `server/dist/hwm-server.exe` | 约 33.0 MB |
 | 前端构建 | `web/dist/` | 约 1.5 MB |
 

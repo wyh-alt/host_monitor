@@ -93,7 +93,7 @@ Web 端集中展示所有主机的 CPU、GPU、内存、磁盘、网络、温度
 
 **方式 A：安装包（推荐）**
 
-运行 `installer/Output/HostMonitor-Server-Setup-1.0.0.exe`：安装到 `C:\Program Files\HostMonitorServer`，
+运行 `installer/Output/HostMonitor-Server-Setup-1.0.0-light.exe`：安装到 `C:\Program Files\HostMonitorServer`，
 创建「启动 Host Monitor 服务」开始菜单快捷方式与桌面快捷方式（默认勾选），并默认勾选「开机自动启动」。
 安装完成后自动启动托盘程序，托盘内可打开监控总览、管理配置、API 文档、数据目录与日志，或重启/退出服务。
 同时自动放行防火墙 8848。数据位于 `C:\ProgramData\HostMonitorServer\data`（首次启动生成管理员密码与 API Key）。支持覆盖安装：安装器会先停止旧托盘/服务与旧计划任务，保留数据目录。
@@ -125,7 +125,7 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8848 --no-access-log
 
 ### 2. 安装被控端
 
-1. 在内网任意一台被控机运行 `installer/Output/HostMonitor-Agent-Setup-1.0.0.exe`。
+1. 在内网任意一台被控机运行 `installer/Output/HostMonitor-Agent-Setup-1.0.0-light.exe`。
 2. 首次运行弹出「主机监控 · 登记本机」：填写服务端地址（默认预填）、显示名称、分组、负责人，点击「登记并启动」。
 3. 程序随后最小化到托盘，按服务端下发的间隔持续上报；开机自动启动。
 4. 服务端开启「注册码」时，登记窗口需填写相同注册码；关闭「自动审批」时，新主机需在管理端审批后才会展示。
@@ -133,7 +133,7 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8848 --no-access-log
 静默部署（域/批处理）：
 
 ```powershell
-HostMonitor-Agent-Setup-1.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /SERVER=http://192.168.1.10:8848 /KEY=<注册码>
+HostMonitor-Agent-Setup-1.0.0-light.exe /VERYSILENT /SUPPRESSMSGBOXES /SERVER=http://192.168.1.10:8848 /KEY=<注册码>
 ```
 
 ### 3. 查一台空闲 GPU 主机

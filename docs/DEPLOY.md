@@ -28,7 +28,7 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8848 --no-access-log
 
 或直接双击 `server\run_server.bat`。
 
-**安装包方式**：运行 `installer/Output/HostMonitor-Server-Setup-1.0.0.exe`，会自动完成：
+**安装包方式**：运行 `installer/Output/HostMonitor-Server-Setup-1.0.0-light.exe`，会自动完成：
 
 - 安装 `hwm-server.exe` 到 `C:\Program Files\HostMonitorServer`；
 - 创建「启动 Host Monitor 服务」开始菜单快捷方式，并默认创建桌面快捷方式；
@@ -128,7 +128,7 @@ server {
 
 ### 3.1 安装
 
-运行 `HostMonitor-Agent-Setup-1.0.0.exe`：
+运行 `HostMonitor-Agent-Setup-1.0.0-light.exe`：
 
 - 默认安装到 `C:\Program Files\HostMonitor\`。
 - 勾选「开机自动启动」（默认）。
@@ -152,7 +152,7 @@ server {
 ### 3.2 静默部署
 
 ```powershell
-HostMonitor-Agent-Setup-1.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART `
+HostMonitor-Agent-Setup-1.0.0-light.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART `
   /SERVER=http://192.168.1.10:8848 /KEY=<注册码>
 ```
 
