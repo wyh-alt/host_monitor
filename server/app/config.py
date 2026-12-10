@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 VERSION = "1.0.0"
-BUILD = "2026-12-09-idle2"
+BUILD = "2026-12-10-gpu-idle"
 PUSH_INTERVAL_SEC = 3  # WebSocket 快照推送节拍（独立于 Agent 上报间隔）
 APP_NAME = "Host Monitor"
 COOKIE_NAME = "hwm_session"

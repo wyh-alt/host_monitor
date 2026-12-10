@@ -14,6 +14,9 @@ export interface GpuMetric {
   fan_percent?: number | null;
   encoder?: number | null;
   decoder?: number | null;
+  idle?: boolean;
+  last_active_at?: number | null;
+  idle_for_sec?: number | null;
 }
 
 export interface DiskMetric {

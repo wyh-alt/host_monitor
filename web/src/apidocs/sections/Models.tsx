@@ -66,7 +66,10 @@ export function ModelSections() {
             { name: "power_w", type: "number | null", req: "—", desc: "功耗，W。" },
             { name: "fan_percent", type: "number | null", req: "—", desc: "风扇转速，%。" },
             { name: "encoder", type: "number | null", req: "—", desc: "编码器利用率，%。" },
-            { name: "decoder", type: "number | null", req: "—", desc: "解码器利用率，%。" }
+            { name: "decoder", type: "number | null", req: "—", desc: "解码器利用率，%。" },
+            { name: "idle", type: "boolean", req: "—", desc: "当前利用率 ≤10%，且空闲窗口内未出现 >10% 的使用。" },
+            { name: "last_active_at", type: "integer | null", req: "—", desc: "最近一次利用率 >10% 的时间；从未活跃为 null。" },
+            { name: "idle_for_sec", type: "integer | null", req: "—", desc: "距最近一次活跃的秒数；从未活跃为 null。" }
           ]}
         />
 

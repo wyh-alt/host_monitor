@@ -14,6 +14,7 @@ _latest: dict[str, dict] = {}
 _state: dict[str, str] = {}
 _busy: dict[str, bool] = {}
 _last_busy: dict[str, int] = {}
+_gpu_last_active: dict[str, dict[int, int]] = {}
 _last_sample: dict[str, int] = {}
 _busy_event_at: dict[str, int] = {}
 _BUSY_EVENT_COOLDOWN = 180
@@ -86,6 +87,7 @@ def row_to_host(row) -> dict:
         "approved_at": row["approved_at"],
         "last_seen": row["last_seen"],
         "last_busy_at": row["last_busy_at"],
+        "gpu_last_active": _loads(row["gpu_last_active_json"], {}),
         "token_prefix": row["token_prefix"] or "",
     }
 
@@ -453,6 +455,19 @@ def save_report(host: dict, body: dict, ip: str) -> dict:
     if busy:
         _last_busy[host_id] = server_ts
         db.execute("UPDATE hosts SET last_busy_at = ? WHERE id = ?", (server_ts, host_id))
+    gpu_activity = _gpu_last_active.setdefault(host_id, {})
+    gpu_changed = False
+    for gpu in metrics.get("gpus") or []:
+        util = _f(gpu.get("util"))
+        if util is not None and util > 10:
+            index = _i(gpu.get("index"))
+            gpu_activity[index] = server_ts
+            gpu_changed = True
+    if gpu_changed:
+        db.execute(
+            "UPDATE hosts SET gpu_last_active_json = ? WHERE id = ?",
+            (json.dumps(gpu_activity, separators=(",", ":")), host_id),
+        )
 
     return {
         "ok": True, "status": "approved", "server_time": server_ts,
@@ -476,6 +491,20 @@ def prime_state() -> None:
         _state[row["id"]] = "online" if online else "offline"
         snapshot = _latest.get(row["id"])
         _busy[row["id"]] = compute_busy((snapshot or {}).get("metrics") or {}, settings)
+        raw_gpu = _loads(row["gpu_last_active_json"], {})
+        if raw_gpu:
+            _gpu_last_active[row["id"]] = {int(key): int(value) for key, value in raw_gpu.items()}
+        else:
+            # 旧数据没有逐卡状态：只要窗口内有 GPU 样本 >10%，保守地标记所有卡活跃
+            gpu_rows = _loads(row["gpus_json"], [])
+            sample = db.query_one(
+                "SELECT MAX(ts) AS ts FROM samples WHERE host_id = ? AND ts >= ? AND gpu >= 11",
+                (row["id"], now - max(1, int(settings.get("idle_window_min", 30))) * 60),
+            )
+            if gpu_rows and sample and sample["ts"] is not None:
+                _gpu_last_active[row["id"]] = {
+                    _i(gpu.get("index")): int(sample["ts"]) for gpu in gpu_rows
+                }
     _recompute_idle_window(settings, now)
 
 
@@ -575,6 +604,31 @@ def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None
         and (gpu_util is None or gpu_util <= 10)
         and (mem_pct or 0) <= 70
     )
+    gpu_activity = _gpu_last_active.get(host["id"], {})
+    gpu_payload = []
+    for gpu in gpus:
+        util = _f(gpu.get("util"))
+        index = _i(gpu.get("index"))
+        last_active = gpu_activity.get(index)
+        gpu_is_idle = bool(
+            online and util is not None and util <= 10
+            and (last_active is None or now - last_active >= window_sec)
+        )
+        gpu_payload.append({
+            "index": gpu.get("index"),
+            "name": gpu.get("name"),
+            "vendor": gpu.get("vendor"),
+            "util": util,
+            "mem_used": _i(gpu.get("mem_used")),
+            "mem_total": _i(gpu.get("mem_total")),
+            "mem_percent": _f(gpu.get("mem_percent")),
+            "temp": _f(gpu.get("temp")),
+            "power_w": _f(gpu.get("power_w")),
+            "fan_percent": _f(gpu.get("fan_percent")),
+            "idle": gpu_is_idle,
+            "last_active_at": last_active,
+            "idle_for_sec": (now - last_active) if last_active else None,
+        })
     process_list = sorted(
         (snapshot or {}).get("processes") or [],
         key=lambda p: _f(p.get("cpu"), 0) or 0,
@@ -616,21 +670,7 @@ def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None
             "swap_total": _i(mem.get("swap_total")),
             "swap_used": _i(mem.get("swap_used")),
         },
-        "gpus": [
-            {
-                "index": g.get("index"),
-                "name": g.get("name"),
-                "vendor": g.get("vendor"),
-                "util": _f(g.get("util")),
-                "mem_used": _i(g.get("mem_used")),
-                "mem_total": _i(g.get("mem_total")),
-                "mem_percent": _f(g.get("mem_percent")),
-                "temp": _f(g.get("temp")),
-                "power_w": _f(g.get("power_w")),
-                "fan_percent": _f(g.get("fan_percent")),
-            }
-            for g in gpus
-        ],
+        "gpus": gpu_payload,
         "gpu_util": gpu_util,
         "gpu_mem_percent": agg["mem_percent"] if gpus else None,
         "gpu_free_mem": agg["free_mem"] if gpus else 0,
@@ -688,7 +728,7 @@ def build_overview(include_pending: bool = False) -> dict:
     idle = [h for h in online if h["idle"]]
     # 只统计有利用率数据的 GPU（独显）；集显/未知驱动不参与算力口径
     gpus = [g for h in online for g in h["gpus"] if g.get("util") is not None]
-    gpu_idle = [g for g in gpus if g.get("util") is not None and g["util"] <= 10]
+    gpu_idle = [g for g in gpus if g.get("idle")]
     cpu_values = [h["cpu"]["percent"] for h in online if h["cpu"]["percent"] is not None]
     gpu_values = [g["util"] for g in gpus if g.get("util") is not None]
     mem_used = sum(h["memory"]["used"] for h in hosts)
@@ -1016,6 +1056,8 @@ def find_idle_hosts(params: dict) -> dict:
                     "mem_used": g.get("mem_used"), "mem_total": g.get("mem_total"),
                     "free_mem": max(0, (g.get("mem_total") or 0) - (g.get("mem_used") or 0)),
                     "temp": g.get("temp"),
+                    "idle": g.get("idle"),
+                    "last_active_at": g.get("last_active_at"),
                 }
                 for g in gpus
             ],
@@ -1111,6 +1153,7 @@ def delete_host(host_id: str) -> None:
     _state.pop(host_id, None)
     _busy.pop(host_id, None)
     _last_busy.pop(host_id, None)
+    _gpu_last_active.pop(host_id, None)
     _last_sample.pop(host_id, None)
 
 

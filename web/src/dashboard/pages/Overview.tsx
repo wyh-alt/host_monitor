@@ -171,7 +171,7 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
       .flatMap((host) =>
         host.gpus.filter((gpu) => gpu.util !== null).map((gpu) => ({ host, gpu }))
       )
-      .filter((row) => (idleGpuOnly ? (row.gpu.util ?? 100) <= 10 : true))
+      .filter((row) => (idleGpuOnly ? row.gpu.idle === true : true))
       .sort((a, b) => (a.gpu.util ?? 101) - (b.gpu.util ?? 101))
       .slice(0, 14);
   }, [data, idleGpuOnly]);
@@ -297,7 +297,7 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
               <span className="suffix"> / {stats.gpu_total}</span>
             </>
           }
-          sub={`${(gpuIdleRatio * 100).toFixed(0)}% 的显卡可用于新任务`}
+          sub={`${(gpuIdleRatio * 100).toFixed(0)}% 的显卡稳定闲置`}
           tone={stats.gpu_idle > 0 ? "ok" : "warn"}
         />
         <Kpi
