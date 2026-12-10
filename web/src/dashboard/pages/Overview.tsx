@@ -127,7 +127,6 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
   const [group, setGroup] = useState("all");
   const [sortKey, setSortKey] = useState<SortKey>("state");
   const [sortAsc, setSortAsc] = useState(true);
-  const [idleGpuOnly, setIdleGpuOnly] = useState(false);
   const [gpuMode, setGpuMode] = useOccupancyMode("hwm.overview.gpuMode");
   const [hostMode, setHostMode] = useOccupancyMode("hwm.overview.hostMode");
 
@@ -177,17 +176,14 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
           return (hostMode === "avg" ? host.avg_mem ?? host.memory.percent : host.memory.percent) ?? -1;
         case "state": {
           if (host.state === "offline") return 3;
-          if (hostMode === "live") {
-            const cpu = host.cpu.percent ?? 0;
-            const gpu = host.gpu_util;
-            const mem = host.memory.percent ?? 0;
-            const busy = cpu >= (data?.settings?.cpu_busy_threshold ?? 70)
-              || (gpu ?? 0) >= (data?.settings?.gpu_busy_threshold ?? 60)
-              || mem >= (data?.settings?.mem_busy_threshold ?? 85);
-            const idle = !busy && cpu <= 25 && (gpu === null || gpu <= 10) && mem <= 70;
-            return busy ? 0 : idle ? 2 : 1;
-          }
-          return host.busy ? 0 : host.idle ? 2 : 1;
+          const cpu = hostMode === "avg" ? host.avg_cpu ?? host.cpu.percent : host.cpu.percent;
+          const gpu = hostMode === "avg" ? host.avg_gpu ?? host.gpu_util : host.gpu_util;
+          const mem = hostMode === "avg" ? host.avg_mem ?? host.memory.percent : host.memory.percent;
+          const busy = (cpu ?? 0) >= (data?.settings?.cpu_busy_threshold ?? 70)
+            || (gpu ?? 0) >= (data?.settings?.gpu_busy_threshold ?? 60)
+            || (mem ?? 0) >= (data?.settings?.mem_busy_threshold ?? 85);
+          const idle = !busy && (cpu ?? 0) <= 25 && (gpu === null || gpu <= 10) && (mem ?? 0) <= 70;
+          return busy ? 0 : idle ? 2 : 1;
         }
         default:
           return host.display_name.toLowerCase();
@@ -221,11 +217,10 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
       gpuMode === "avg" ? row.gpu.idle === true : (row.gpu.util ?? 100) <= 10;
     const idle = all.filter(isIdle).length;
     const rows = all
-      .filter((row) => (idleGpuOnly ? isIdle(row) : true))
       .sort((a, b) => (a.util ?? 101) - (b.util ?? 101))
       .slice(0, 14);
     return { rows, idle };
-  }, [data, idleGpuOnly, gpuMode]);
+  }, [data, gpuMode]);
 
   const option = useMemo(() => {
     if (!fleet || fleet.series.length === 0) return emptyOption("暂无历史样本，等待主机上报");
@@ -387,24 +382,12 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
           title="GPU 资源板"
           icon={<CircuitBoard size={14} strokeWidth={1.7} />}
           subtitle={`闲置 ${gpuView.idle} 张`}
-          actions={
-            <button
-              type="button"
-              className={`btn btn--sm ${idleGpuOnly ? "btn--primary" : ""}`}
-              onClick={() => setIdleGpuOnly((value) => !value)}
-            >
-              仅看空闲
-            </button>
-          }
+          actions={<Segmented value={gpuMode} options={[...OCCUPANCY_OPTIONS]} onChange={setGpuMode} />}
           flush
         >
-          <div className="gpu-toolbar">
-            <Segmented value={gpuMode} options={[...OCCUPANCY_OPTIONS]} onChange={setGpuMode} />
-            <span className="dim">最近 {data.settings?.idle_window_min ?? 30} 分钟</span>
-          </div>
           <div className="gpu-board">
             {gpuView.rows.length === 0 ? (
-              <EmptyState title="没有符合条件的 GPU" hint="关闭筛选或等待主机上报" />
+              <EmptyState title="暂无 GPU 数据" hint="等待主机上报" />
             ) : (
               gpuView.rows.map(({ host, gpu, util, memUsed }) => {
                 const tone = metricTone(util, 70, 90);
@@ -544,12 +527,12 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
                     const gpuValue = hostMode === "avg" ? host.avg_gpu ?? host.gpu_util : host.gpu_util;
                     const memValue = hostMode === "avg" ? host.avg_mem ?? host.memory.percent : host.memory.percent;
                     const memUsed = hostMode === "avg" ? host.avg_mem_used ?? host.memory.used : host.memory.used;
-                    const liveBusy = host.state === "online" && (
+                    const busyValue = host.state === "online" && (
                       (cpuValue ?? 0) >= (data.settings?.cpu_busy_threshold ?? 70)
                       || (gpuValue ?? 0) >= (data.settings?.gpu_busy_threshold ?? 60)
                       || (memValue ?? 0) >= (data.settings?.mem_busy_threshold ?? 85)
                     );
-                    const liveIdle = host.state === "online" && !liveBusy
+                    const idleValue = host.state === "online" && !busyValue
                       && (cpuValue ?? 0) <= 25
                       && (gpuValue === null || gpuValue <= 10)
                       && (memValue ?? 0) <= 70;
@@ -570,8 +553,8 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
                           <StateBadge
                             state={host.state}
                             status={host.status}
-                            busy={hostMode === "live" ? liveBusy : host.busy}
-                            idle={hostMode === "live" ? liveIdle : host.idle}
+                            busy={busyValue}
+                            idle={idleValue}
                           />
                         </td>
                         <td>
