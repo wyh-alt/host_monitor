@@ -380,6 +380,18 @@ def _write_sample(host_id: str, ts: int, metrics: dict, interval: int) -> None:
             _i((metrics.get("system") or {}).get("uptime")),
         ),
     )
+    for gpu in metrics.get("gpus") or []:
+        util = _f(gpu.get("util"))
+        if util is None:
+            continue
+        db.execute(
+            "INSERT OR REPLACE INTO gpu_samples "
+            "(host_id, ts, gpu_index, util, mem_used, mem_total, temp) VALUES (?,?,?,?,?,?,?)",
+            (
+                host_id, bucket, _i(gpu.get("index")), util,
+                _i(gpu.get("mem_used")), _i(gpu.get("mem_total")), _f(gpu.get("temp")),
+            ),
+        )
     _last_sample[host_id] = bucket
 
 
@@ -574,7 +586,8 @@ def _sparklines(settings: dict) -> dict[str, dict[str, list[float]]]:
 
 
 def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None,
-              spark: dict | None = None) -> dict:
+              spark: dict | None = None, avg_host: dict | None = None,
+              avg_gpus: dict[int, dict] | None = None) -> dict:
     now = now or db.now()
     host = row_to_host(row) if not isinstance(row, dict) else row
     metrics = (snapshot or {}).get("metrics") or {}
@@ -605,6 +618,8 @@ def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None
         and (mem_pct or 0) <= 70
     )
     gpu_activity = _gpu_last_active.get(host["id"], {})
+    avg_host = avg_host or {}
+    avg_gpus = avg_gpus or {}
     gpu_payload = []
     for gpu in gpus:
         util = _f(gpu.get("util"))
@@ -614,6 +629,9 @@ def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None
             online and util is not None and util <= 10
             and (last_active is None or now - last_active >= window_sec)
         )
+        gpu_avg = avg_gpus.get(index) or {}
+        avg_used = _i(gpu_avg.get("mem_used")) if gpu_avg else None
+        avg_total = _i(gpu_avg.get("mem_total")) if gpu_avg else None
         gpu_payload.append({
             "index": gpu.get("index"),
             "name": gpu.get("name"),
@@ -628,6 +646,12 @@ def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None
             "idle": gpu_is_idle,
             "last_active_at": last_active,
             "idle_for_sec": (now - last_active) if last_active else None,
+            "avg_util": _f(gpu_avg.get("util")) if gpu_avg else None,
+            "avg_mem_used": avg_used,
+            "avg_mem_percent": (
+                round(avg_used / avg_total * 100, 1) if avg_used is not None and avg_total else None
+            ),
+            "avg_temp": _f(gpu_avg.get("temp")) if gpu_avg else None,
         })
     process_list = sorted(
         (snapshot or {}).get("processes") or [],
@@ -650,6 +674,11 @@ def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None
         "idle": idle,
         "last_busy_at": last_busy,
         "idle_for_sec": idle_for,
+        "avg_cpu": _f(avg_host.get("cpu")),
+        "avg_gpu": _f(avg_host.get("gpu")),
+        "avg_mem": _f(avg_host.get("mem")),
+        "avg_mem_used": _i(avg_host.get("mem_used")) if avg_host else None,
+        "avg_window_min": max(1, int(settings.get("idle_window_min", 30))),
         "ip": host["ip"],
         "os": host["os"],
         "agent_version": host["agent_version"],
@@ -707,11 +736,42 @@ def _snapshot_for(host_id: str) -> dict | None:
     return None
 
 
+def _window_averages(settings: dict, now: int) -> tuple[dict, dict]:
+    """最近空闲窗口内的主机/GPU 平均占用，用于前端的「窗口均值」模式。"""
+    window = max(1, int(settings.get("idle_window_min", 30))) * 60
+    start = now - window
+    host_rows = db.query(
+        "SELECT host_id, AVG(cpu) AS cpu, AVG(mem_pct) AS mem, AVG(mem_used) AS mem_used, AVG(gpu) AS gpu "
+        "FROM samples WHERE ts >= ? GROUP BY host_id",
+        (start,),
+    )
+    gpu_rows = db.query(
+        "SELECT host_id, gpu_index, AVG(util) AS util, AVG(mem_used) AS mem_used, "
+        "AVG(mem_total) AS mem_total, AVG(temp) AS temp "
+        "FROM gpu_samples WHERE ts >= ? GROUP BY host_id, gpu_index",
+        (start,),
+    )
+    hosts = {
+        row["host_id"]: {"cpu": row["cpu"], "mem": row["mem"], "mem_used": row["mem_used"], "gpu": row["gpu"]}
+        for row in host_rows
+    }
+    gpus: dict[str, dict[int, dict]] = {}
+    for row in gpu_rows:
+        gpus.setdefault(row["host_id"], {})[int(row["gpu_index"])] = {
+            "util": row["util"],
+            "mem_used": row["mem_used"],
+            "mem_total": row["mem_total"],
+            "temp": row["temp"],
+        }
+    return hosts, gpus
+
+
 def build_overview(include_pending: bool = False) -> dict:
     settings = get_settings()
     now = db.now()
     rows = db.query("SELECT * FROM hosts ORDER BY lower(display_name)")
     sparks = _sparklines(settings)
+    avg_hosts, avg_gpus = _window_averages(settings, now)
     hosts = []
     pending = 0
     for row in rows:
@@ -721,7 +781,10 @@ def build_overview(include_pending: bool = False) -> dict:
                 continue
         elif row["status"] != "approved":
             continue
-        hosts.append(summarize(row, _snapshot_for(row["id"]), settings, now, sparks.get(row["id"])))
+        hosts.append(summarize(
+            row, _snapshot_for(row["id"]), settings, now, sparks.get(row["id"]),
+            avg_hosts.get(row["id"]), avg_gpus.get(row["id"]),
+        ))
 
     online = [h for h in hosts if h["state"] == "online"]
     busy = [h for h in online if h["busy"]]
@@ -784,7 +847,11 @@ def host_detail(host_id: str) -> dict | None:
     settings = get_settings()
     snapshot = _snapshot_for(host_id)
     spark = _sparklines(settings).get(host_id)
-    summary = summarize(row, snapshot, settings, spark=spark)
+    avg_hosts, avg_gpus = _window_averages(settings, db.now())
+    summary = summarize(
+        row, snapshot, settings, spark=spark,
+        avg_host=avg_hosts.get(host_id), avg_gpus=avg_gpus.get(host_id),
+    )
     host = row_to_host(row)
     host.update({
         "address": host["ip"],
@@ -1146,6 +1213,7 @@ def set_status(host_id: str, status_value: str) -> None:
 
 def delete_host(host_id: str) -> None:
     db.execute("DELETE FROM samples WHERE host_id = ?", (host_id,))
+    db.execute("DELETE FROM gpu_samples WHERE host_id = ?", (host_id,))
     db.execute("DELETE FROM snapshots WHERE host_id = ?", (host_id,))
     db.execute("DELETE FROM proc_snapshots WHERE host_id = ?", (host_id,))
     db.execute("DELETE FROM hosts WHERE id = ?", (host_id,))
@@ -1187,6 +1255,7 @@ def cleanup(settings: dict | None = None) -> None:
     settings = settings or get_settings()
     cutoff = db.now() - int(settings["retention_days"]) * 86400
     db.execute("DELETE FROM samples WHERE ts < ?", (cutoff,))
+    db.execute("DELETE FROM gpu_samples WHERE ts < ?", (db.now() - 7 * 86400,))
     db.execute("DELETE FROM events WHERE ts < ?", (db.now() - 90 * 86400,))
     db.execute("DELETE FROM audit WHERE ts < ?", (db.now() - 180 * 86400,))
     db.execute(

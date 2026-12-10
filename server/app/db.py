@@ -65,6 +65,19 @@ CREATE TABLE IF NOT EXISTS samples (
 
 CREATE INDEX IF NOT EXISTS idx_samples_ts ON samples (ts);
 
+CREATE TABLE IF NOT EXISTS gpu_samples (
+    host_id    TEXT NOT NULL,
+    ts         INTEGER NOT NULL,
+    gpu_index  INTEGER NOT NULL,
+    util       REAL,
+    mem_used   INTEGER,
+    mem_total  INTEGER,
+    temp       REAL,
+    PRIMARY KEY (host_id, gpu_index, ts)
+);
+
+CREATE INDEX IF NOT EXISTS idx_gpu_samples_ts ON gpu_samples (ts);
+
 CREATE TABLE IF NOT EXISTS snapshots (
     host_id   TEXT PRIMARY KEY,
     ts        INTEGER NOT NULL,

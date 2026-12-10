@@ -60,6 +60,31 @@ const RANGE_OPTIONS = [
 ] as const;
 
 type SortKey = "state" | "name" | "cpu" | "gpu" | "mem";
+type OccupancyMode = "avg" | "live";
+
+const OCCUPANCY_OPTIONS = [
+  { value: "avg", label: "窗口均值" },
+  { value: "live", label: "瞬时" }
+] as const;
+
+function useOccupancyMode(storageKey: string): [OccupancyMode, (mode: OccupancyMode) => void] {
+  const [mode, setMode] = useState<OccupancyMode>(() => {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      return saved === "live" || saved === "avg" ? saved : "avg";
+    } catch {
+      return "avg";
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(storageKey, mode);
+    } catch {
+      /* 隐私模式下忽略 */
+    }
+  }, [mode, storageKey]);
+  return [mode, setMode];
+}
 
 function Kpi({
   icon,
@@ -103,6 +128,8 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
   const [sortKey, setSortKey] = useState<SortKey>("state");
   const [sortAsc, setSortAsc] = useState(true);
   const [idleGpuOnly, setIdleGpuOnly] = useState(false);
+  const [gpuMode, setGpuMode] = useOccupancyMode("hwm.overview.gpuMode");
+  const [hostMode, setHostMode] = useOccupancyMode("hwm.overview.hostMode");
 
   useEffect(() => {
     let alive = true;
@@ -143,13 +170,25 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
     const value = (host: HostSummary) => {
       switch (sortKey) {
         case "cpu":
-          return host.cpu.percent ?? -1;
+          return (hostMode === "avg" ? host.avg_cpu ?? host.cpu.percent : host.cpu.percent) ?? -1;
         case "gpu":
-          return host.gpu_util ?? -1;
+          return (hostMode === "avg" ? host.avg_gpu ?? host.gpu_util : host.gpu_util) ?? -1;
         case "mem":
-          return host.memory.percent ?? -1;
-        case "state":
-          return host.state === "offline" ? 3 : host.busy ? 0 : host.idle ? 2 : 1;
+          return (hostMode === "avg" ? host.avg_mem ?? host.memory.percent : host.memory.percent) ?? -1;
+        case "state": {
+          if (host.state === "offline") return 3;
+          if (hostMode === "live") {
+            const cpu = host.cpu.percent ?? 0;
+            const gpu = host.gpu_util;
+            const mem = host.memory.percent ?? 0;
+            const busy = cpu >= (data?.settings?.cpu_busy_threshold ?? 70)
+              || (gpu ?? 0) >= (data?.settings?.gpu_busy_threshold ?? 60)
+              || mem >= (data?.settings?.mem_busy_threshold ?? 85);
+            const idle = !busy && cpu <= 25 && (gpu === null || gpu <= 10) && mem <= 70;
+            return busy ? 0 : idle ? 2 : 1;
+          }
+          return host.busy ? 0 : host.idle ? 2 : 1;
+        }
         default:
           return host.display_name.toLowerCase();
       }
@@ -162,19 +201,31 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
       }
       return (Number(left) - Number(right)) * (sortAsc ? 1 : -1);
     });
-  }, [data, group, query, sortKey, sortAsc]);
+  }, [data, group, query, sortKey, sortAsc, hostMode]);
 
-  const gpuRows = useMemo(() => {
-    if (!data) return [];
-    return data.hosts
+  const gpuView = useMemo(() => {
+    if (!data) return { rows: [], idle: 0 };
+    const all = data.hosts
       .filter((host) => host.state === "online")
       .flatMap((host) =>
-        host.gpus.filter((gpu) => gpu.util !== null).map((gpu) => ({ host, gpu }))
-      )
-      .filter((row) => (idleGpuOnly ? row.gpu.idle === true : true))
-      .sort((a, b) => (a.gpu.util ?? 101) - (b.gpu.util ?? 101))
+        host.gpus
+          .filter((gpu) => gpu.util !== null)
+          .map((gpu) => ({
+            host,
+            gpu,
+            util: gpuMode === "avg" ? gpu.avg_util ?? gpu.util : gpu.util,
+            memUsed: gpuMode === "avg" ? gpu.avg_mem_used ?? gpu.mem_used : gpu.mem_used
+          }))
+      );
+    const isIdle = (row: (typeof all)[number]) =>
+      gpuMode === "avg" ? row.gpu.idle === true : (row.gpu.util ?? 100) <= 10;
+    const idle = all.filter(isIdle).length;
+    const rows = all
+      .filter((row) => (idleGpuOnly ? isIdle(row) : true))
+      .sort((a, b) => (a.util ?? 101) - (b.util ?? 101))
       .slice(0, 14);
-  }, [data, idleGpuOnly]);
+    return { rows, idle };
+  }, [data, idleGpuOnly, gpuMode]);
 
   const option = useMemo(() => {
     if (!fleet || fleet.series.length === 0) return emptyOption("暂无历史样本，等待主机上报");
@@ -290,14 +341,14 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
         />
         <Kpi
           icon={<Activity size={12} strokeWidth={1.7} />}
-          label="空闲 GPU"
+          label="稳定空闲 GPU"
           value={
             <>
               {stats.gpu_idle}
               <span className="suffix"> / {stats.gpu_total}</span>
             </>
           }
-          sub={`${(gpuIdleRatio * 100).toFixed(0)}% 的显卡稳定闲置`}
+          sub={`窗口内稳定 ${(gpuIdleRatio * 100).toFixed(0)}%`}
           tone={stats.gpu_idle > 0 ? "ok" : "warn"}
         />
         <Kpi
@@ -335,7 +386,7 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
         <Panel
           title="GPU 资源板"
           icon={<CircuitBoard size={14} strokeWidth={1.7} />}
-          subtitle={`闲置 ${stats.gpu_idle} 张`}
+          subtitle={`闲置 ${gpuView.idle} 张`}
           actions={
             <button
               type="button"
@@ -347,12 +398,15 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
           }
           flush
         >
+          <div className="gpu-toolbar">
+            <Segmented value={gpuMode} options={[...OCCUPANCY_OPTIONS]} onChange={setGpuMode} />
+            <span className="dim">最近 {data.settings?.idle_window_min ?? 30} 分钟</span>
+          </div>
           <div className="gpu-board">
-            {gpuRows.length === 0 ? (
+            {gpuView.rows.length === 0 ? (
               <EmptyState title="没有符合条件的 GPU" hint="关闭筛选或等待主机上报" />
             ) : (
-              gpuRows.map(({ host, gpu }) => {
-                const util = gpu.util;
+              gpuView.rows.map(({ host, gpu, util, memUsed }) => {
                 const tone = metricTone(util, 70, 90);
                 return (
                   <button
@@ -379,7 +433,7 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
                     <div className="gpu-item__bar">
                       <Meter value={clampPercent(util)} tone={tone} />
                       <span className="gpu-item__free">
-                        可用 {formatBytes(Math.max(0, gpu.mem_total - gpu.mem_used), 1)}
+                        可用 {formatBytes(Math.max(0, gpu.mem_total - memUsed), 1)}
                       </span>
                     </div>
                   </button>
@@ -394,9 +448,10 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
         <Panel
           title="主机清单"
           icon={<Server size={14} strokeWidth={1.7} />}
-          subtitle={`${hosts.length} 台`}
+          subtitle={`${hosts.length} 台 · ${hostMode === "avg" ? "窗口均值" : "瞬时"}`}
           actions={
             <div className="row">
+              <Segmented value={hostMode} options={[...OCCUPANCY_OPTIONS]} onChange={setHostMode} />
               <div className="row" style={{ position: "relative" }}>
                 <Search
                   size={13}
@@ -485,9 +540,22 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
                   </tr>
                 ) : (
                   hosts.map((host) => {
-                    const cpuTone = metricTone(host.cpu.percent, 70, 88);
-                    const gpuTone = metricTone(host.gpu_util, 70, 90);
-                    const memTone = metricTone(host.memory.percent, 80, 92);
+                    const cpuValue = hostMode === "avg" ? host.avg_cpu ?? host.cpu.percent : host.cpu.percent;
+                    const gpuValue = hostMode === "avg" ? host.avg_gpu ?? host.gpu_util : host.gpu_util;
+                    const memValue = hostMode === "avg" ? host.avg_mem ?? host.memory.percent : host.memory.percent;
+                    const memUsed = hostMode === "avg" ? host.avg_mem_used ?? host.memory.used : host.memory.used;
+                    const liveBusy = host.state === "online" && (
+                      (cpuValue ?? 0) >= (data.settings?.cpu_busy_threshold ?? 70)
+                      || (gpuValue ?? 0) >= (data.settings?.gpu_busy_threshold ?? 60)
+                      || (memValue ?? 0) >= (data.settings?.mem_busy_threshold ?? 85)
+                    );
+                    const liveIdle = host.state === "online" && !liveBusy
+                      && (cpuValue ?? 0) <= 25
+                      && (gpuValue === null || gpuValue <= 10)
+                      && (memValue ?? 0) <= 70;
+                    const cpuTone = metricTone(cpuValue, 70, 88);
+                    const gpuTone = metricTone(gpuValue, 70, 90);
+                    const memTone = metricTone(memValue, 80, 92);
                     const gpuTemp = host.gpus.reduce<number | null>(
                       (max, gpu) => (gpu.temp === null ? max : Math.max(max ?? 0, gpu.temp)),
                       null
@@ -502,8 +570,8 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
                           <StateBadge
                             state={host.state}
                             status={host.status}
-                            busy={host.busy}
-                            idle={host.idle}
+                            busy={hostMode === "live" ? liveBusy : host.busy}
+                            idle={hostMode === "live" ? liveIdle : host.idle}
                           />
                         </td>
                         <td>
@@ -516,10 +584,10 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
                         <td>
                           <div className="metric-cell">
                             <div className="metric-line">
-                              <span className="metric-value">{formatPercent(host.cpu.percent, 0)}</span>
+                              <span className="metric-value">{formatPercent(cpuValue, 0)}</span>
                               <Sparkline values={host.spark.cpu} stroke="var(--c1)" />
                             </div>
-                            <Meter value={clampPercent(host.cpu.percent)} tone={cpuTone} />
+                            <Meter value={clampPercent(cpuValue)} tone={cpuTone} />
                           </div>
                         </td>
                         <td>
@@ -530,7 +598,7 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
                           ) : (
                             <div className="metric-cell">
                               <div className="metric-line">
-                                <span className="metric-value">{formatPercent(host.gpu_util, 0)}</span>
+                                <span className="metric-value">{formatPercent(gpuValue, 0)}</span>
                                 {host.gpus.filter((gpu) => gpu.util !== null).length > 1 && (
                                   <span className="dim mono" style={{ fontSize: 10 }}>
                                     ×{host.gpus.filter((gpu) => gpu.util !== null).length}
@@ -538,19 +606,19 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
                                 )}
                                 <Sparkline values={host.spark.gpu} stroke="var(--c2)" />
                               </div>
-                              <Meter value={clampPercent(host.gpu_util)} tone={gpuTone} />
+                              <Meter value={clampPercent(gpuValue)} tone={gpuTone} />
                             </div>
                           )}
                         </td>
                         <td>
                           <div className="metric-cell">
                             <div className="metric-line">
-                              <span className="metric-value">{formatPercent(host.memory.percent, 0)}</span>
+                              <span className="metric-value">{formatPercent(memValue, 0)}</span>
                               <span className="dim mono" style={{ fontSize: 10, marginLeft: "auto" }}>
-                                {formatBytes(host.memory.used, 0)}
+                                {formatBytes(memUsed ?? 0, 0)}
                               </span>
                             </div>
-                            <Meter value={clampPercent(host.memory.percent)} tone={memTone} />
+                            <Meter value={clampPercent(memValue)} tone={memTone} />
                           </div>
                         </td>
                         <td>

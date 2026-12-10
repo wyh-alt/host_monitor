@@ -73,7 +73,13 @@
 - `tools/smoke_test.py` 28/28、`tools/test_flows.py` 16/16 通过；服务端单文件与安装包已重新构建。
 - `hosts.last_busy_at` 已持久化；实测高峰→波谷后重启服务，`idle` 仍为 false，`last_busy_at` 保留。
 - GPU 资源板：逐卡记录 `gpu_last_active_json`；GPU 利用率从 95% 回落到 3% 后，`gpu.idle=false`；重启后仍为 false，`gpu_idle` 不计入该卡。
-- 构建标记 `2026-12-10-gpu-idle` 可通过 `/healthz` 的 `build` 字段确认。
+- 构建标记 `2026-12-10-modes` 可通过 `/healthz` 的 `build` 字段确认。
+
+## 占用口径切换
+
+- GPU 资源板与主机清单分别提供「窗口均值 / 瞬时」切换，默认窗口均值；选择写入 `localStorage`，互不影响。
+- Playwright 实测：同一台 RENDER-01，主机清单窗口均值 CPU 38%，切到瞬时后 31%；GPU 资源板工具栏从「窗口均值」切换为「瞬时」。
+- 平均值来自 `samples` 与 `gpu_samples` 的最近 `idle_window_min` 分钟；无样本时前端回退当前值。
 
 ## 服务端托盘与启动方式
 

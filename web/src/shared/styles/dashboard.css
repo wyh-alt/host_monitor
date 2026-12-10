@@ -1257,3 +1257,15 @@
     text-align: left;
   }
 }
+
+.gpu-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.gpu-toolbar .dim {
+  font-size: 11px;
+}
