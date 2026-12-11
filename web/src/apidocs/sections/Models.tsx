@@ -28,7 +28,7 @@ export function ModelSections() {
             { name: "peak_mem_used", type: "integer | null", req: "—", desc: "空闲窗口内内存峰值已用量，字节。" },
             { name: "peak_window_min", type: "integer", req: "—", desc: "峰值统计窗口，分钟。" },
             { name: "peak_busy", type: "boolean", req: "—", desc: "窗口内峰值是否达到繁忙阈值。" },
-            { name: "autorun", type: "object", req: "—", desc: "autorun 最近一次程序显存快照；未安装/未运行时 stale=true、top=null。" },
+            { name: "autorun", type: "object", req: "—", desc: "autorun 最近一次程序显存快照；未安装/未运行时 stale=true、top=null。GPU 资源板只在主机繁忙时展示 top。" },
             { name: "ip", type: "string", req: "—", desc: "局域网 IPv4。" },
             { name: "os", type: "string", req: "—", desc: "操作系统名称。" },
             { name: "agent_version", type: "string", req: "—", desc: "Agent 版本。" },

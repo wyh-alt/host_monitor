@@ -73,7 +73,7 @@
 - `tools/smoke_test.py` 28/28、`tools/test_flows.py` 16/16 通过；服务端单文件与安装包已重新构建。
 - `hosts.last_busy_at` 已持久化；实测高峰→波谷后重启服务，`idle` 仍为 false，`last_busy_at` 保留。
 - GPU 资源板：逐卡记录 `gpu_last_active_json`；GPU 利用率从 95% 回落到 3% 后，`gpu.idle=false`；重启后仍为 false，`gpu_idle` 不计入该卡。
-- 构建标记 `2026-12-11-autorun` 可通过 `/healthz` 的 `build` 字段确认。
+- 构建标记 `2026-12-11-busy-tag` 可通过 `/healthz` 的 `build` 字段确认。
 
 ## 占用口径切换
 
@@ -94,8 +94,8 @@
 ## autorun 集成
 
 - 新增 `POST /api/agent/autorun`，使用 Agent 令牌归属主机；autorun 自动读取 `%ProgramData%\HostMonitor\agent.json`，每 10 秒同步运行中程序的显存。
-- 服务端按显存排序取最高程序；`MSST API (7862)` 入库时规范为 `MSST API`，GPU 资源板在主机名后显示标签，90 秒未更新自动隐藏。
-- 实测：上报 1814 MiB 的 `MSST API (7862)` 后，`top.display_name=MSST API`；Playwright 截图见 `overview-autorun.png` 与 `overview.png`。
+- 服务端按显存排序取最高程序；`MSST API (7862)` 入库时规范为 `MSST API`，GPU 资源板只在主机繁忙时显示标签；空闲主机即使有 autorun 快照也不显示。90 秒未更新自动隐藏。
+- 实测：向繁忙 RENDER-01 与空闲 TRAIN-02 同时上报 1814 MiB 的 `MSST API (7862)`，GPU 资源板只在 RENDER-01 显示标签，TRAIN-02 无标签；`top.display_name=MSST API`。
 - autorun 已在 `dist/autorun_app/autorun_app.exe` 重新构建，集成模块为 `autorun_app/monitor_bridge.py`。
 
 ## 图标主题

@@ -397,7 +397,8 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
             ) : (
               gpuView.rows.map(({ host, gpu, util, memUsed }) => {
                 const tone = metricTone(util, 70, 90);
-                const topProgram = host.autorun?.stale ? null : host.autorun?.top ?? null;
+                const busyForTag = gpuMode === "peak" ? host.peak_busy ?? host.busy : host.busy;
+                const topProgram = busyForTag && !host.autorun?.stale ? host.autorun?.top ?? null : null;
                 return (
                   <button
                     type="button"

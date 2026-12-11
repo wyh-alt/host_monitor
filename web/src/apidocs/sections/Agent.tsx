@@ -304,7 +304,7 @@ export function AgentSections() {
           />
           <Callout tone="info" title="如何工作">
             autorun 读取本机 <code>%ProgramData%\HostMonitor\agent.json</code> 中的服务端地址与 Agent 令牌，
-            每 10 秒推送一次。90 秒未更新则视为过期，GPU 资源板不再显示程序标签。未安装 Agent 时自动跳过。
+            每 10 秒推送一次。90 秒未更新则视为过期；GPU 资源板只在主机繁忙时显示程序标签，空闲主机不显示。未安装 Agent 时自动跳过。
           </Callout>
         </Endpoint>
       </DocSection>
