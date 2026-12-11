@@ -272,6 +272,44 @@ export function AgentSections() {
       </DocSection>
 
       <DocSection
+        id="agent-autorun"
+        title="被控端 · autorun 显存同步"
+        lead="可选集成：autorun 启动器把本机运行中程序的显存占用同步给监控服务端，用于 GPU 资源板上的程序标签。"
+      >
+        <Endpoint
+          method="POST"
+          path="/api/agent/autorun"
+          auth="X-Agent-Token"
+          summary="上报运行中程序及其显存占用；不影响 Agent 常规上报。"
+        >
+          <div className="doc-h3">请求体</div>
+          <FieldTable
+            rows={[
+              { name: "programs", type: "array<object>", req: "必填", desc: "运行中程序列表，最多 64 条。" },
+              { name: "programs[].program_id", type: "string", req: "可选", desc: "autorun 程序 ID。" },
+              { name: "programs[].name", type: "string", req: "必填", desc: "autorun 备注名；可带端口后缀，服务端展示时会去掉。" },
+              { name: "programs[].pid", type: "integer | null", req: "可选", desc: "进程 PID。" },
+              { name: "programs[].gpu_mem_mib", type: "integer", req: "必填", desc: "该程序占用的显存，MiB。" },
+              { name: "programs[].status", type: "string", req: "可选", desc: "只接受 running；其他状态忽略。" }
+            ]}
+          />
+          <div className="doc-h3">响应 200</div>
+          <FieldTable
+            dense
+            rows={[
+              { name: "ok", type: "boolean", req: "—", desc: "恒为 true。" },
+              { name: "updated_at", type: "integer", req: "—", desc: "服务端接收时间。" },
+              { name: "top", type: "object | null", req: "—", desc: "显存最高的程序；名称已去掉末尾端口，如「MSST API (7862)」→「MSST API」。" }
+            ]}
+          />
+          <Callout tone="info" title="如何工作">
+            autorun 读取本机 <code>%ProgramData%\HostMonitor\agent.json</code> 中的服务端地址与 Agent 令牌，
+            每 10 秒推送一次。90 秒未更新则视为过期，GPU 资源板不再显示程序标签。未安装 Agent 时自动跳过。
+          </Callout>
+        </Endpoint>
+      </DocSection>
+
+      <DocSection
         id="agent-config"
         title="被控端 · 配置与注销"
         lead="用于获取服务端下发的采集参数，或在卸载/迁移前主动注销接入。"

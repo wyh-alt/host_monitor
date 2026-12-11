@@ -26,6 +26,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
     items: [
       { id: "agent-register", label: "注册" },
       { id: "agent-report", label: "上报" },
+      { id: "agent-autorun", label: "autorun 显存同步" },
       { id: "agent-config", label: "配置与注销" }
     ]
   },

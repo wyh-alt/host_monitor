@@ -73,7 +73,7 @@
 - `tools/smoke_test.py` 28/28、`tools/test_flows.py` 16/16 通过；服务端单文件与安装包已重新构建。
 - `hosts.last_busy_at` 已持久化；实测高峰→波谷后重启服务，`idle` 仍为 false，`last_busy_at` 保留。
 - GPU 资源板：逐卡记录 `gpu_last_active_json`；GPU 利用率从 95% 回落到 3% 后，`gpu.idle=false`；重启后仍为 false，`gpu_idle` 不计入该卡。
-- 构建标记 `2026-12-10-light-icon` 可通过 `/healthz` 的 `build` 字段确认。
+- 构建标记 `2026-12-11-autorun` 可通过 `/healthz` 的 `build` 字段确认。
 
 ## 占用口径切换
 
@@ -90,6 +90,13 @@
 - 开机自启注册表读写：`HKCU\...\Run` 的 `HostMonitorServer` 值可写入、读取、删除。
 - 安装包：默认勾选「开机自动启动」，创建开始菜单「启动 Host Monitor 服务」和桌面快捷方式；安装器编译通过（本机未执行覆盖安装，避免影响现有服务）。
 - 与服务端安装包一致，托盘图标使用 `server/assets/server.ico`；单文件约 33 MB。
+
+## autorun 集成
+
+- 新增 `POST /api/agent/autorun`，使用 Agent 令牌归属主机；autorun 自动读取 `%ProgramData%\HostMonitor\agent.json`，每 10 秒同步运行中程序的显存。
+- 服务端按显存排序取最高程序；`MSST API (7862)` 入库时规范为 `MSST API`，GPU 资源板在主机名后显示标签，90 秒未更新自动隐藏。
+- 实测：上报 1814 MiB 的 `MSST API (7862)` 后，`top.display_name=MSST API`；Playwright 截图见 `overview-autorun.png` 与 `overview.png`。
+- autorun 已在 `dist/autorun_app/autorun_app.exe` 重新构建，集成模块为 `autorun_app/monitor_bridge.py`。
 
 ## 图标主题
 

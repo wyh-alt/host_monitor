@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
 import uuid
 from typing import Any, Iterable, Optional
@@ -88,6 +89,8 @@ def row_to_host(row) -> dict:
         "last_seen": row["last_seen"],
         "last_busy_at": row["last_busy_at"],
         "gpu_last_active": _loads(row["gpu_last_active_json"], {}),
+        "autorun": _loads(row["autorun_json"], {}),
+        "autorun_at": row["autorun_at"],
         "token_prefix": row["token_prefix"] or "",
     }
 
@@ -331,6 +334,60 @@ def _gpu_aggregate(gpus: Iterable[dict]) -> dict:
         "temp": max(temps) if temps else None,
         "free_mem": max(free) if free else 0,
     }
+
+
+_PORT_SUFFIX = re.compile(r"\s*[（(]\s*(?:端口|port)?\s*[:：]?\s*\d{2,5}\s*[)）]\s*$", re.IGNORECASE)
+
+
+def _program_label(name: str) -> str:
+    """去掉备注名末尾人为附加的端口，例如 MSST API (7862)。"""
+    raw = str(name or "").strip()
+    cleaned = _PORT_SUFFIX.sub("", raw).strip()
+    return cleaned or raw
+
+
+def _autorun_top(programs: list[dict]) -> dict | None:
+    if not programs:
+        return None
+    candidates = [p for p in programs if _i(p.get("gpu_mem_mib")) > 0]
+    if not candidates:
+        return None
+    top = max(candidates, key=lambda p: (_i(p.get("gpu_mem_mib")), _i(p.get("pid"))))
+    return {
+        "name": top.get("name") or top.get("display_name") or "未命名程序",
+        "display_name": top.get("display_name") or top.get("name") or "未命名程序",
+        "gpu_mem_mib": _i(top.get("gpu_mem_mib")),
+        "pid": _i(top.get("pid")) or None,
+    }
+
+
+def save_autorun(host: dict, body: dict) -> dict:
+    """保存 autorun 当前运行程序快照（按 Agent 令牌归属主机）。"""
+    programs: list[dict] = []
+    for item in (body or {}).get("programs") or []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "").strip()[:120]
+        if not name:
+            continue
+        if str(item.get("status") or "running").lower() != "running":
+            continue
+        programs.append({
+            "program_id": str(item.get("program_id") or "")[:64],
+            "name": name,
+            "display_name": _program_label(name)[:80],
+            "pid": _i(item.get("pid")) or None,
+            "gpu_mem_mib": max(0, _i(item.get("gpu_mem_mib"))),
+        })
+        if len(programs) >= 64:
+            break
+    now = db.now()
+    snapshot = {"updated_at": now, "programs": programs}
+    db.execute(
+        "UPDATE hosts SET autorun_json = ?, autorun_at = ? WHERE id = ?",
+        (json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), now, host["id"]),
+    )
+    return {"ok": True, "updated_at": now, "top": _autorun_top(programs)}
 
 
 def compute_busy(metrics: dict, settings: dict) -> bool:
@@ -617,6 +674,11 @@ def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None
         and (gpu_util is None or gpu_util <= 10)
         and (mem_pct or 0) <= 70
     )
+    autorun_raw = host.get("autorun") or {}
+    autorun_updated = _i(autorun_raw.get("updated_at")) if isinstance(autorun_raw, dict) else 0
+    autorun_stale = not autorun_updated or now - autorun_updated > 90
+    autorun_programs = (autorun_raw.get("programs") or []) if isinstance(autorun_raw, dict) else []
+    autorun_top = _autorun_top(autorun_programs) if not autorun_stale else None
     gpu_activity = _gpu_last_active.get(host["id"], {})
     peak_host = peak_host or {}
     peak_gpus = peak_gpus or {}
@@ -691,6 +753,12 @@ def summarize(row, snapshot: dict | None, settings: dict, now: int | None = None
         "peak_busy": peak_busy,
         "peak_mem_used": _i(peak_host.get("mem_used")) if peak_host else None,
         "peak_window_min": max(1, int(settings.get("idle_window_min", 30))),
+        "autorun": {
+            "updated_at": autorun_updated,
+            "stale": autorun_stale,
+            "top": autorun_top,
+            "programs": [] if autorun_stale else autorun_programs,
+        },
         "ip": host["ip"],
         "os": host["os"],
         "agent_version": host["agent_version"],

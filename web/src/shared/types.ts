@@ -52,6 +52,19 @@ export interface MemoryInfo {
   available?: number;
 }
 
+export interface AutorunProgram {
+  name: string;
+  display_name: string;
+  pid?: number | null;
+  gpu_mem_mib: number;
+}
+
+export interface AutorunSnapshot {
+  updated_at: number;
+  stale: boolean;
+  top: AutorunProgram | null;
+  programs: AutorunProgram[];
+}
 export interface HostSummary {
   id: string;
   display_name: string;
@@ -71,6 +84,7 @@ export interface HostSummary {
   peak_mem_used?: number | null;
   peak_window_min?: number;
   peak_busy?: boolean;
+  autorun?: AutorunSnapshot;
   ip: string;
   os: string;
   agent_version: string;

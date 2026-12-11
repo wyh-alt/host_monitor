@@ -41,7 +41,9 @@ CREATE TABLE IF NOT EXISTS hosts (
     last_seen     INTEGER,
     last_report_ts INTEGER,
     last_busy_at  INTEGER,
-    gpu_last_active_json TEXT DEFAULT '{}'
+    gpu_last_active_json TEXT DEFAULT '{}',
+    autorun_json  TEXT DEFAULT '{}',
+    autorun_at    INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS samples (
@@ -154,6 +156,10 @@ def init_db() -> None:
             conn.execute("ALTER TABLE hosts ADD COLUMN last_busy_at INTEGER")
         if "gpu_last_active_json" not in columns:
             conn.execute("ALTER TABLE hosts ADD COLUMN gpu_last_active_json TEXT DEFAULT '{}'")
+        if "autorun_json" not in columns:
+            conn.execute("ALTER TABLE hosts ADD COLUMN autorun_json TEXT DEFAULT '{}'")
+        if "autorun_at" not in columns:
+            conn.execute("ALTER TABLE hosts ADD COLUMN autorun_at INTEGER")
         conn.commit()
 
 

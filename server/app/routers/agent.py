@@ -35,6 +35,12 @@ def report(body: dict, request: Request, host: dict = Depends(security.require_a
     return store.save_report(host, body or {}, security.client_ip(request))
 
 
+@router.post("/autorun")
+def autorun(body: dict, host: dict = Depends(security.require_agent)):
+    """autorun 运行时上报本机程序显存占用（可选集成，不影响 Agent 上报）。"""
+    return store.save_autorun(host, body or {})
+
+
 @router.get("/config")
 def agent_config(host: dict = Depends(security.require_agent)):
     settings = store.get_settings()

@@ -42,6 +42,12 @@ Web 端集中展示所有主机的 CPU、GPU、内存、磁盘、网络、温度
 - 驻留系统托盘，显示连接状态与实时负载；开机自启；单实例；日志轮转。
 - 断网自动重连，令牌失效时提示重新登记。
 
+### autorun 联动
+
+- autorun 自动读取本机 Agent 配置（`%ProgramData%\HostMonitor\agent.json`），每 10 秒向服务端同步运行中程序的显存占用。
+- GPU 资源板在主机名后显示显存最高的程序标签，例如 `MSST API`；名称末尾人为添加的 `(7862)` 端口会自动省略。
+- 90 秒未更新自动隐藏标签；未安装 Agent 或 autorun 未运行时不影响监控。
+
 ### Agent 读取能力
 - `GET /api/v1/fleet/idle`：按空闲评分返回候选主机与 GPU，候选主机需在空闲窗口内无高负载，附判定理由。
 - `tools/hwmctl.py`：终端查询（`overview` / `hosts` / `idle` / `pick` / `host` / `series`）。

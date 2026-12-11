@@ -115,7 +115,17 @@ HTTP 状态码：400 参数错误、401 未认证、403 无权限/未审批、40
 
 `GET /api/agent/config`（`X-Agent-Token`）→ `{"report_interval": 5, "collect_processes": true, "server_time": …}`
 
-### 1.4 注销
+### 1.4 autorun 程序显存同步
+
+`POST /api/agent/autorun`（`X-Agent-Token`）
+
+```json
+{"programs": [{"program_id": "uuid", "name": "MSST API (7862)", "pid": 7862, "gpu_mem_mib": 1814, "status": "running"}]}
+```
+
+服务端按令牌归属主机保存快照，GPU 资源板在主机名后显示显存最高的程序；展示名会去掉末尾 `(7862)` 端口，90 秒未更新视为过期。autorun 自动读取 `%ProgramData%\HostMonitor\agent.json`，未安装 Agent 时跳过。
+
+### 1.5 注销
 
 `POST /api/agent/unregister`（`X-Agent-Token`）→ `{"ok": true}`
 

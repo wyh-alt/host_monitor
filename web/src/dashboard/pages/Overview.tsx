@@ -397,6 +397,7 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
             ) : (
               gpuView.rows.map(({ host, gpu, util, memUsed }) => {
                 const tone = metricTone(util, 70, 90);
+                const topProgram = host.autorun?.stale ? null : host.autorun?.top ?? null;
                 return (
                   <button
                     type="button"
@@ -407,6 +408,14 @@ export function OverviewPage({ live }: { live: LiveOverview }) {
                     <div>
                       <div className="gpu-item__host">
                         <b>{host.display_name}</b>
+                        {topProgram && (
+                          <span
+                            className="gpu-program-tag"
+                            title={`${topProgram.name}${topProgram.pid ? ` · PID ${topProgram.pid}` : ""} · ${formatBytes(topProgram.gpu_mem_mib * 1024 * 1024, 1)} 显存`}
+                          >
+                            {topProgram.display_name}
+                          </span>
+                        )}
                         {host.group && <Tag tone="group">{host.group}</Tag>}
                       </div>
                       <div className="gpu-item__card">

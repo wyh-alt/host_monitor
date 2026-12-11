@@ -28,6 +28,7 @@ export function ModelSections() {
             { name: "peak_mem_used", type: "integer | null", req: "—", desc: "空闲窗口内内存峰值已用量，字节。" },
             { name: "peak_window_min", type: "integer", req: "—", desc: "峰值统计窗口，分钟。" },
             { name: "peak_busy", type: "boolean", req: "—", desc: "窗口内峰值是否达到繁忙阈值。" },
+            { name: "autorun", type: "object", req: "—", desc: "autorun 最近一次程序显存快照；未安装/未运行时 stale=true、top=null。" },
             { name: "ip", type: "string", req: "—", desc: "局域网 IPv4。" },
             { name: "os", type: "string", req: "—", desc: "操作系统名称。" },
             { name: "agent_version", type: "string", req: "—", desc: "Agent 版本。" },
@@ -45,6 +46,16 @@ export function ModelSections() {
             { name: "process_count", type: "integer", req: "—", desc: "进程总数。" },
             { name: "top_process", type: "object | null", req: "—", desc: "{ name: string, cpu: number|null }；无进程快照为 null。" },
             { name: "spark", type: "object", req: "—", desc: "迷你趋势：{ cpu: number[], gpu: number[], mem: number[] }，最多 60 点。" }
+          ]}
+        />
+        <div className="doc-h3">autorun</div>
+        <FieldTable
+          dense
+          rows={[
+            { name: "updated_at", type: "integer", req: "—", desc: "服务端接收 autorun 快照的时间。" },
+            { name: "stale", type: "boolean", req: "—", desc: "超过 90 秒未更新为 true，此时不显示程序标签。" },
+            { name: "top", type: "object | null", req: "—", desc: "显存最高的运行中程序；{ name, display_name, gpu_mem_mib, pid }。" },
+            { name: "programs", type: "array<object>", req: "—", desc: "运行中程序列表；字段与 top 相同。" }
           ]}
         />
         <Callout tone="info" title="快照语义">
